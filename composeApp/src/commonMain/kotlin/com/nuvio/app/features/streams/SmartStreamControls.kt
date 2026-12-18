@@ -143,8 +143,8 @@ internal fun SmartStreamControls(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(NetflixTokens.TextPrimary)
                     .combinedClickable(
                         onClick = { onPlay(best.stream) },
@@ -156,7 +156,7 @@ internal fun SmartStreamControls(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(Color.Transparent),
                     contentAlignment = Alignment.Center,
@@ -165,7 +165,7 @@ internal fun SmartStreamControls(
                         Icons.Rounded.PlayArrow,
                         contentDescription = null,
                         tint = NetflixTokens.Black,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -334,8 +334,8 @@ private fun SmartBarButton(
         modifier = modifier
             .height(44.dp)
             .clip(shape)
-            .background(Color(0xFF1F1F1F))
-            .border(1.dp, if (highlighted) Color(0xFFB3B3B3) else Color(0xFF333333), shape)
+            .background(Color(0xFF242424))
+            .border(1.dp, if (highlighted) NetflixTokens.Red else Color(0xFF2E2E2E), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

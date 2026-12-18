@@ -180,6 +180,9 @@ internal fun MyNuvioHubScreen(
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
             } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                AppUpdatesCard()
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 SettingsScreen(
                     modifier = Modifier.fillMaxSize(),
                     rootActionRequests = requests.settingsRootActionRequests,
@@ -206,6 +209,8 @@ internal fun MyNuvioHubScreen(
                     onCollectionsClick = actions.onCollectionsSettingsClick,
                     onWatchPartyClick = actions.onWatchPartySettingsClick,
                 )
+                }
+                }
             }
         }
     }

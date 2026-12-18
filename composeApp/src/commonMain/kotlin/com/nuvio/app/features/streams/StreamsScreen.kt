@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -364,6 +365,7 @@ fun StreamsScreen(
                 onStreamSelected = onStreamSelected,
                 onStreamLongPress = { stream -> streamActionsTarget = stream },
                 onRefresh = reloadStreams,
+                onDismissSheet = onBack,
             )
         }
 
@@ -461,46 +463,102 @@ private fun MobileStreamsLayout(
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
     onStreamLongPress: (StreamItem) -> Unit,
     onRefresh: () -> Unit,
+    onDismissSheet: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    // Netflix Stream Picker: pure black surface with a subtle dark top vignette behind the
-    // logo. The blurred cinematic artwork backdrop is intentionally not drawn (never muddy brown),
-    // and no glass backdrop is provided so controls render as crisp solid dark surfaces.
+    // Select Stream bottom sheet (matches the comparison-video design): the title artwork sits
+    // behind a heavily dimmed (#CC000000) backdrop, and the picker is a #141414 sheet with 20dp
+    // rounded top corners and a centered drag handle. Tapping the dimmed top area dismisses.
     Box(modifier = modifier.fillMaxSize().background(NetflixTokens.Black)) {
+        if (heroArtwork != null) {
+            AsyncImage(
+                model = heroArtwork,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(320.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color(0xFF1A1A1A),
-                        0.55f to Color(0xFF0A0A0A),
-                        1.0f to Color.Transparent,
-                    ),
+                .fillMaxSize()
+                .background(Color(0xCC000000))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissSheet,
                 ),
         )
-        run {
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (isEpisode && seasonNumber != null && episodeNumber != null) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        EpisodeHeaderArtwork(
-                            imageUrl = heroArtwork,
-                            blurred = blurEpisodeThumbnail,
-                            modifier = Modifier.matchParentSize(),
-                        )
-                        EpisodeHeroBlock(
-                            seasonNumber = seasonNumber,
-                            episodeNumber = episodeNumber,
-                            episodeTitle = episodeTitle ?: title,
-                            showTitle = title,
-                        )
-                    }
-                } else {
-                    MovieHeroBlock(
-                        title = title,
-                        logo = logo,
+        Column(modifier = Modifier.fillMaxSize()) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                    .height(if (isEpisode) 150.dp else 190.dp),
+            )
+            val sheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(sheetShape)
+                    .background(Color(0xFF141414))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color(0xFF444444)),
                     )
                 }
+                val totalSources = uiState.groups.sumOf { it.streams.size }
+                val anySourceLoading = uiState.groups.any { it.isLoading }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Select Stream",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = NetflixTokens.TextPrimary,
+                            maxLines = 1,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        val episodePrefix = if (isEpisode && seasonNumber != null && episodeNumber != null) {
+                            "S" + seasonNumber + " E" + episodeNumber + " · "
+                        } else {
+                            ""
+                        }
+                        Text(
+                            text = if (totalSources == 0 && anySourceLoading) {
+                                episodePrefix + title + " · Fetching..."
+                            } else {
+                                episodePrefix + title + " · " + totalSources + " sources"
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = if (totalSources == 0 && anySourceLoading) NetflixTokens.Red else Color(0xFF999999),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
 
                 Column(
                     modifier = Modifier
@@ -805,6 +863,9 @@ internal fun StreamList(
     header: (@Composable () -> Unit)? = null,
 ) {
     val filteredGroups = uiState.filteredGroups
+    val recommendedStream = bestStream
+        ?: smartStreams?.firstOrNull()
+        ?: filteredGroups.firstNotNullOfOrNull { group -> group.streams.firstOrNull() }
     val hasGroups = filteredGroups.isNotEmpty()
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
@@ -837,7 +898,10 @@ internal fun StreamList(
         listState.scrollToItem(0)
     }
 
-    CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
+    CompositionLocalProvider(
+        LocalStreamSizeLabelFormat provides formatStreamSize,
+        LocalRecommendedStream provides recommendedStream,
+    ) {
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),

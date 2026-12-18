@@ -56,6 +56,9 @@ import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStreamHighlight = staticCompositionLocalOf<(StreamItem) -> String?> { { null } }
 
+/** Stream that gets the Netflix Red recommended border (best match, else the top stream). */
+internal val LocalRecommendedStream = staticCompositionLocalOf<StreamItem?> { null }
+
 internal val LocalLastUsedStream = staticCompositionLocalOf<(StreamItem) -> Boolean> { { false } }
 
 internal data class SharedStream(
@@ -79,10 +82,12 @@ internal fun StreamCard(
     isCurrent: Boolean = false,
     currentLabel: String? = null,
     outlined: Boolean = false,
+    recommended: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val lastUsed = !isCurrent && LocalLastUsedStream.current(stream)
-    val cardShape = RoundedCornerShape(NetflixTokens.StreamCardCornerRadius)
+    val isRecommended = recommended || LocalRecommendedStream.current === stream
+    val cardShape = RoundedCornerShape(10.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
@@ -92,12 +97,12 @@ internal fun StreamCard(
             .fillMaxWidth()
             .heightIn(min = 68.dp)
             .clip(cardShape)
-            .background(if (isCurrent) Color(0xFF242424) else Color(0xFF181818))
+            .background(if (isCurrent) Color(0xFF222222) else Color(0xFF1A1A1A))
             .then(
-                if (isCurrent || outlined) {
+                if (isCurrent || outlined || isRecommended) {
                     Modifier.border(
                         width = 1.dp,
-                        color = NetflixTokens.Red.copy(alpha = 0.72f),
+                        color = NetflixTokens.Red,
                         shape = cardShape,
                     )
                 } else {
@@ -116,21 +121,29 @@ internal fun StreamCard(
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val info = remember(stream) { SmartStreamQuality.read(stream) }
         Column(modifier = Modifier.weight(1f)) {
-            if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
-                StreamCardBadgeRow(
-                    badgeImages = badgeImages,
-                    labelBadges = labelBadges,
-                    stream = stream,
-                    showFileSizeBadges = showFileSizeBadges,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-            }
-
-            StreamNameWithInstantService(
-                stream = stream,
-                appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
+            // Row 1: provider / addon title (left) and file size (right)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                val debridName = stream.debridCacheStatus?.let { status ->
+                    DebridProviders.shortName(status.providerId).ifBlank { status.providerName.trim() }
+                }?.takeIf { it.isNotBlank() }
+                val providerTitle = listOfNotNull(
+                    stream.addonName.takeIf { it.isNotBlank() },
+                    debridName?.takeIf { !stream.addonName.contains(it, ignoreCase = true) },
+                ).joinToString(" · ").ifBlank { stream.streamLabel }
+                Text(
+                    text = providerTitle,
+                    modifier = Modifier.weight(1f),
+                    color = NetflixTokens.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (isCurrent && !currentLabel.isNullOrBlank()) {
                     Spacer(modifier = Modifier.width(8.dp))
                     CurrentStreamBadge(label = currentLabel)
@@ -143,38 +156,49 @@ internal fun StreamCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = partyLabel,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = NetflixTokens.Red,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                info.sizeBytes?.let { bytes ->
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = formatSmartSize(bytes),
+                        color = Color(0xFFE5E5E5),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
             }
 
-            NetflixStreamQualityBadges(stream = stream)
-
-            val subtitle = stream.streamSubtitle
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
+            // Row 2: one-line stream filename / description
+            val detail = stream.streamSubtitle?.takeIf { it.isNotBlank() } ?: stream.streamLabel
+            if (detail.isNotBlank()) {
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        shadow = streamGlassTextShadow(),
-                    ),
-                    color = NetflixTokens.TextSecondary,
+                    text = detail.replace('\n', ' ').replace('\r', ' '),
+                    color = Color(0xFF999999),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            if (hasBadges && badgePlacement == StreamBadgePlacement.BOTTOM) {
+            // Row 3: color-coded quality badges
+            NetflixStreamQualityBadges(stream = stream, info = info)
+
+            if (hasBadges && badgePlacement == StreamBadgePlacement.BOTTOM && (badgeImages.isNotEmpty() || labelBadges.isNotEmpty())) {
                 Spacer(modifier = Modifier.height(5.dp))
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
                     labelBadges = labelBadges,
                     stream = stream,
-                    showFileSizeBadges = showFileSizeBadges,
+                    showFileSizeBadges = false,
                 )
             }
         }
@@ -207,49 +231,70 @@ internal fun StreamCard(
     }
 }
 
-/** Netflix-style quality / source badge pills parsed from the stream's existing title fields. */
+private enum class SheetBadgeTone { RED, NEUTRAL, PURPLE, GOLD, BLUE, GREEN }
+
+/** Color-coded quality / source badges matching the Select Stream sheet design. */
 @Composable
-private fun NetflixStreamQualityBadges(stream: StreamItem) {
-    val info = remember(stream) { SmartStreamQuality.read(stream) }
-    val labels = buildList {
-        info.resolution?.let { add(it.label) }
-        info.hdr?.let { add(if (it == SmartHdr.DOLBY_VISION) "DV" else it.label) }
-        if (SmartAudio.ATMOS in info.audio) add("Atmos")
-        info.source?.let { add(it.label) }
-        info.codec?.takeIf { it != SmartCodec.OTHER }?.let { add(it.label) }
-        info.sizeBytes?.let { add(formatSmartSize(it)) }
-        if (info.instant == SmartInstant.YES) add("Instant")
+private fun NetflixStreamQualityBadges(stream: StreamItem, info: SmartStreamInfo) {
+    val badges = buildList<Pair<String, SheetBadgeTone>> {
+        info.resolution?.let { res ->
+            add(res.label to if (res == SmartResolution.UHD4K) SheetBadgeTone.RED else SheetBadgeTone.NEUTRAL)
+        }
+        info.hdr?.let { hdr ->
+            if (hdr == SmartHdr.DOLBY_VISION) add("DV" to SheetBadgeTone.PURPLE) else add(hdr.label to SheetBadgeTone.GOLD)
+        }
+        if (SmartAudio.ATMOS in info.audio) add("ATMOS" to SheetBadgeTone.BLUE)
+        else if (SmartAudio.DTS_TRUEHD in info.audio) add("DTS" to SheetBadgeTone.BLUE)
+        else if (SmartAudio.DOLBY_DIGITAL in info.audio) add("5.1" to SheetBadgeTone.BLUE)
+        info.source?.let { add(it.label to SheetBadgeTone.NEUTRAL) }
+        info.codec?.takeIf { it != SmartCodec.OTHER }?.let { add(it.label to SheetBadgeTone.NEUTRAL) }
+        if (info.instant == SmartInstant.YES) {
+            val short = stream.debridCacheStatus?.let { DebridProviders.shortName(it.providerId) }.orEmpty().trim()
+            add((if (short.isNotBlank()) short.uppercase() + "+" else "Cached") to SheetBadgeTone.GREEN)
+        }
     }
-    Spacer(modifier = Modifier.height(6.dp))
+    Spacer(modifier = Modifier.height(7.dp))
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (labels.isEmpty()) {
-            NetflixQualityPill(text = "HD", emphasized = false)
+        if (badges.none { it.second == SheetBadgeTone.RED || it.second == SheetBadgeTone.NEUTRAL && it.first.endsWith("p") } && info.resolution == null) {
+            NetflixQualityPill(text = "HD", tone = SheetBadgeTone.NEUTRAL)
         }
-        labels.forEachIndexed { index, label ->
-            NetflixQualityPill(text = label, emphasized = index == 0 && info.resolution != null)
-        }
-        NetflixQualityPill(text = stream.addonName, emphasized = false)
+        badges.forEach { (label, tone) -> NetflixQualityPill(text = label, tone = tone) }
     }
 }
 
 @Composable
-private fun NetflixQualityPill(text: String, emphasized: Boolean) {
+private fun NetflixQualityPill(text: String, tone: SheetBadgeTone) {
     if (text.isBlank()) return
+    val fill = when (tone) {
+        SheetBadgeTone.RED -> Color(0xFFE50914).copy(alpha = 0.22f)
+        SheetBadgeTone.NEUTRAL -> Color(0xFF2C2C2C)
+        SheetBadgeTone.PURPLE -> Color(0xFF7B2CBF).copy(alpha = 0.28f)
+        SheetBadgeTone.GOLD -> Color(0xFFB47B00).copy(alpha = 0.28f)
+        SheetBadgeTone.BLUE -> Color(0xFF1D4ED8).copy(alpha = 0.28f)
+        SheetBadgeTone.GREEN -> Color(0xFF15803D).copy(alpha = 0.30f)
+    }
+    val textColor = when (tone) {
+        SheetBadgeTone.RED -> Color(0xFFFF4D57)
+        SheetBadgeTone.NEUTRAL -> Color.White
+        SheetBadgeTone.PURPLE -> Color(0xFFC77DFF)
+        SheetBadgeTone.GOLD -> Color(0xFFFFD166)
+        SheetBadgeTone.BLUE -> Color(0xFF60A5FA)
+        SheetBadgeTone.GREEN -> Color(0xFF4ADE80)
+    }
     val shape = RoundedCornerShape(4.dp)
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (emphasized) NetflixTokens.Red else Color(0xFF2A2A2A))
-            .border(1.dp, if (emphasized) NetflixTokens.Red else Color(0xFF3A3A3A), shape)
+            .background(fill)
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
         Text(
             text = text,
-            color = if (emphasized) NetflixTokens.TextPrimary else Color(0xFFE5E5E5),
+            color = textColor,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.3.sp,

@@ -92,7 +92,8 @@ internal fun ProviderFilterRow(
     val chip: @Composable (AddonStreamGroup?, Boolean, () -> Unit) -> Unit =
         filterChip ?: { group, isSelected, onClick ->
             FilterChip(
-                label = group?.displayName() ?: stringResource(Res.string.collections_tab_all),
+                label = group?.displayName()
+                    ?: (stringResource(Res.string.collections_tab_all) + " (" + groups.sumOf { it.streams.size } + ")"),
                 isSelected = isSelected,
                 isPinned = group != null && group.soleSourcePin()?.key in pinnedSourceIds,
                 onClick = onClick,
@@ -263,8 +264,10 @@ private fun FilterChip(
     )
     // Netflix Stream Picker pills: white active pill with black text, dark #1F1F1F inactive
     // pills with a #333333 hairline and white text (no accent color).
-    val containerColor = if (isSelected) NetflixTokens.TextPrimary else Color(0xFF1F1F1F)
-    val contentColor = if (isSelected) NetflixTokens.Black else NetflixTokens.TextPrimary
+    // Select Stream sheet: active pill is Netflix Red with bold white text; inactive pills are
+    // #242424 with #B3B3B3 text.
+    val containerColor = if (isSelected) NetflixTokens.Red else Color(0xFF242424)
+    val contentColor = if (isSelected) NetflixTokens.TextPrimary else NetflixTokens.TextSecondary
     Box(
         modifier = Modifier
             .graphicsLayer {
@@ -275,7 +278,7 @@ private fun FilterChip(
             .clip(RoundedCornerShape(18.dp))
             .background(containerColor)
             .then(
-                if (isSelected) Modifier else Modifier.border(1.dp, Color(0xFF333333), RoundedCornerShape(18.dp)),
+                if (isSelected) Modifier else Modifier.border(1.dp, Color(0xFF2E2E2E), RoundedCornerShape(18.dp)),
             )
             .combinedClickable(
                 interactionSource = interactionSource,
