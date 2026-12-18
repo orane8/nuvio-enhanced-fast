@@ -54,6 +54,7 @@ import com.nuvio.app.core.ui.DisintegratingContainer
 import com.nuvio.app.core.ui.DisintegrationRequest
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioProgressBar
+import com.nuvio.app.core.ui.NetflixTokens
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioTokens
@@ -837,24 +838,19 @@ private fun ContinueWatchingCard(
             )
         }
         if (item.progressFraction > 0f) {
+            // Netflix Continue Watching: full-width red progress bar flush with the card bottom.
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(
-                        horizontal = cardMetrics.progressHorizontalPadding,
-                        vertical = cardMetrics.progressBottomPadding,
-                    )
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(999.dp))
-                    .height(cardMetrics.progressHeight)
-                    .background(Color.Black.copy(alpha = 0.30f)),
+                    .height(3.dp)
+                    .background(Color(0xFF404040)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(item.progressFraction.coerceIn(0f, 1f))
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(NetflixTokens.Red),
                 )
             }
         }
@@ -914,11 +910,6 @@ private fun ContinueWatchingWideCard(
             .height(layout.wideCardHeight)
             .clip(RoundedCornerShape(cornerRadius))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
-            .border(
-                width = 1.5.dp,
-                color = Color.White.copy(alpha = 0.15f),
-                shape = RoundedCornerShape(cornerRadius),
-            )
             .combinedClickable(
                 enabled = onClick != null || onLongClick != null,
                 onClick = { onClick?.invoke() },
@@ -1016,7 +1007,8 @@ private fun ContinueWatchingWideCard(
                         progress = item.progressFraction,
                         modifier = Modifier.fillMaxWidth(),
                         height = layout.progressHeight,
-                        trackColor = Color.White.copy(alpha = 0.10f),
+                        trackColor = Color(0xFF404040),
+                        fillColor = NetflixTokens.Red,
                     )
                     Text(
                         text = stringResource(
@@ -1127,7 +1119,8 @@ private fun ContinueWatchingPosterCard(
                         progress = item.progressFraction,
                         modifier = Modifier.width(layout.posterCardWidth - 32.dp),
                         height = layout.progressHeight,
-                        trackColor = MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.16f),
+                        trackColor = Color(0xFF404040),
+                        fillColor = NetflixTokens.Red,
                     )
                 }
             }

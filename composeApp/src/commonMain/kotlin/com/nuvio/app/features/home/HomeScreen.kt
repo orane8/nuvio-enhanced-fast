@@ -71,6 +71,8 @@ import com.nuvio.app.features.home.components.NetflixHomeFilter
 import com.nuvio.app.features.home.components.NetflixHomeTopBar
 import com.nuvio.app.features.home.components.NetflixTop10RowSection
 import com.nuvio.app.features.home.components.matchesNetflixFilter
+import com.nuvio.app.features.home.components.NetflixCategoryEntry
+import com.nuvio.app.features.home.components.netflixTypeMatchesFilter
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.HomeHeroReservedSpace
@@ -696,6 +698,15 @@ fun HomeScreen(
         )
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
+    // Continue Watching carries no genre data, so a Categories selection hides it (like Netflix).
+    val netflixContinueWatchingItems = remember(continueWatchingItems, netflixFilter, netflixCategory) {
+        if (netflixCategory != null) emptyList()
+        else continueWatchingItems.filter { netflixTypeMatchesFilter(it.parentMetaType, netflixFilter) }
+    }
+    val netflixUpcomingItems = remember(upcomingItems, netflixFilter, netflixCategory) {
+        if (netflixCategory != null) emptyList()
+        else upcomingItems.filter { netflixTypeMatchesFilter(it.parentMetaType, netflixFilter) }
+    }
 
     ScreenActivityEffect(activeProfileId, continueWatchingItems.isNotEmpty(), hasUserScrolledContinueWatching) { active ->
         if (!active) return@ScreenActivityEffect
@@ -1079,7 +1090,7 @@ fun HomeScreen(
     }
     val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
     val showHeroSlot = shouldShowHomeHeroSlot(
-        heroEnabled = homeSettingsUiState.heroEnabled,
+        heroEnabled = true,
         hasHeroItems = homeUiState.heroItems.isNotEmpty(),
         isResolvingHeroSources = isResolvingHeroSources,
         hasRenderableHomeRows = hasRenderableHomeRows,
@@ -1217,7 +1228,11 @@ fun HomeScreen(
                             val filtered = homeUiState.heroItems.filter {
                                 it.matchesNetflixFilter(netflixFilter, netflixCategory)
                             }
-                            filtered.ifEmpty { homeUiState.heroItems }
+                            if (netflixFilter == NetflixHomeFilter.ALL && netflixCategory == null) {
+                                homeUiState.heroItems
+                            } else {
+                                filtered
+                            }
                         }
                         val homeHeroState = rememberHomeHeroState(filteredHeroItems)
                         Crossfade(
@@ -1231,7 +1246,7 @@ fun HomeScreen(
                                     modifier = Modifier,
                                     viewportHeight = containerMaxHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
-                                    heroStyle = homeSettingsUiState.heroStyle,
+                                    heroStyle = HomeHeroStyle.CARD,
                                 )
 
                                 homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
@@ -1239,7 +1254,7 @@ fun HomeScreen(
                                     modifier = Modifier,
                                     viewportHeight = containerMaxHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
-                                    heroStyle = homeSettingsUiState.heroStyle,
+                                    heroStyle = HomeHeroStyle.CARD,
                                     listState = homeListState,
                                     stretchPx = { heroStretchState.stretchPx },
                                     // animateCollectionGifs doubles as "Home is the visible route" — it already
@@ -1261,7 +1276,7 @@ fun HomeScreen(
                                     modifier = Modifier,
                                     viewportHeight = containerMaxHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
-                                    heroStyle = homeSettingsUiState.heroStyle,
+                                    heroStyle = HomeHeroStyle.CARD,
                                 )
                             }
                         }
@@ -1272,8 +1287,8 @@ fun HomeScreen(
                     isInitialHomeContentLoading -> {
                         homeContinueWatchingSections(
                             preferences = continueWatchingPreferences,
-                            continueWatchingItems = continueWatchingItems,
-                            upcomingItems = upcomingItems,
+                            continueWatchingItems = netflixContinueWatchingItems,
+                            upcomingItems = netflixUpcomingItems,
                             dataSourceKey = effectiveWatchProgressSource,
                             sectionPadding = homeSectionPadding,
                             layout = continueWatchingLayout,
@@ -1293,8 +1308,8 @@ fun HomeScreen(
                     showNoSources -> {
                         homeContinueWatchingSections(
                             preferences = continueWatchingPreferences,
-                            continueWatchingItems = continueWatchingItems,
-                            upcomingItems = upcomingItems,
+                            continueWatchingItems = netflixContinueWatchingItems,
+                            upcomingItems = netflixUpcomingItems,
                             dataSourceKey = effectiveWatchProgressSource,
                             sectionPadding = homeSectionPadding,
                             layout = continueWatchingLayout,
@@ -1384,8 +1399,8 @@ fun HomeScreen(
                     else -> {
                         homeContinueWatchingSections(
                             preferences = continueWatchingPreferences,
-                            continueWatchingItems = continueWatchingItems,
-                            upcomingItems = upcomingItems,
+                            continueWatchingItems = netflixContinueWatchingItems,
+                            upcomingItems = netflixUpcomingItems,
                             dataSourceKey = effectiveWatchProgressSource,
                             sectionPadding = homeSectionPadding,
                             layout = continueWatchingLayout,
@@ -1401,7 +1416,9 @@ fun HomeScreen(
                             val settingsItem = keyedSettingsItem.value
                             if (settingsItem.isCollection) {
                                 val collection = collectionsMap[settingsItem.key]
-                                if (collection != null && netflixFilter == NetflixHomeFilter.ALL && netflixCategory == null) {
+                                // Netflix Home has no landscape hub/banner rows; collection folders
+                                // (Discover, Streaming Services, Genres) live in the Categories modal.
+                                if (false && collection != null) {
                                     item(key = keyedSettingsItem.lazyKey, contentType = HOME_COLLECTION_ROW_CONTENT_TYPE) {
                                         HomeCollectionRowSection(
                                             collection = collection,
@@ -1457,9 +1474,42 @@ fun HomeScreen(
                 }
             }
             if (showCategoriesModal) {
+                val netflixCategoryEntries = remember(collections, homeUiState.sections) {
+                    buildList {
+                        val seen = mutableSetOf<String>()
+                        collections.forEach { collection ->
+                            collection.folders.forEach { folder ->
+                                val label = folder.title.trim()
+                                if (label.isNotEmpty() && seen.add(label.lowercase())) {
+                                    add(
+                                        NetflixCategoryEntry(
+                                            label = label,
+                                            collectionId = collection.id,
+                                            folderId = folder.id,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                        homeUiState.sections.forEach { section ->
+                            section.items.forEach { preview ->
+                                preview.genres.forEach { genre ->
+                                    val label = genre.trim()
+                                    if (label.isNotEmpty() && seen.add(label.lowercase())) {
+                                        add(NetflixCategoryEntry(label = label))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 NetflixCategoriesModal(
                     selectedCategory = netflixCategory,
+                    entries = netflixCategoryEntries,
                     onCategorySelected = { netflixCategory = it },
+                    onFolderSelected = { collectionId, folderId ->
+                        onFolderClick?.invoke(collectionId, folderId)
+                    },
                     onDismiss = { showCategoriesModal = false },
                 )
             }

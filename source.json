@@ -1,0 +1,36 @@
+{
+  "name": "Nuvio Enhanced Fast",
+  "subtitle": "Netflix-style Nuvio Enhanced builds for AltStore, SideStore and Feather.",
+  "description": "Update source for the Nuvio Enhanced Fast iOS builds. Add this source once, then tap Update in your sideloading app when a new build is published.",
+  "website": "https://github.com/orane8/nuvio-enhanced-fast",
+  "iconURL": "https://raw.githubusercontent.com/orane8/nuvio-enhanced-fast/main/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png",
+  "tintColor": "#E50914",
+  "apps": [
+    {
+      "name": "Nuvio Enhanced Fast",
+      "bundleIdentifier": "com.nuvio.media",
+      "developerName": "orane8",
+      "subtitle": "Netflix-style Nuvio Enhanced",
+      "localizedDescription": "Nuvio Enhanced Fast builds with the Netflix iOS-style UI. Unsigned IPA; sideload with your own signing.",
+      "iconURL": "https://raw.githubusercontent.com/orane8/nuvio-enhanced-fast/main/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png",
+      "tintColor": "#E50914",
+      "category": "entertainment",
+      "versions": [
+        {
+          "version": "1.1.0-beta.9.3",
+          "buildVersion": "167",
+          "date": "2026-12-18T19:41:27Z",
+          "localizedDescription": "v1.1.0-beta.9-fast-3: Netflix iOS-style UI redesign.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-fast-3/nuvio-enhanced-1.1.0-beta.9-fast-3.ipa",
+          "size": 90605902,
+          "minOSVersion": "16.0"
+        }
+      ],
+      "version": "1.1.0-beta.9.3",
+      "versionDate": "2026-12-18T19:41:27Z",
+      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-fast-3/nuvio-enhanced-1.1.0-beta.9-fast-3.ipa",
+      "size": 90605902
+    }
+  ],
+  "news": []
+}

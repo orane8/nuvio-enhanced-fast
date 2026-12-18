@@ -307,7 +307,8 @@ private fun NuvioShelfSectionHeader(
                 modifier = viewAllPlaceholderModifier,
             )
         }
-        if (showAccent) {
+        // Netflix-style section titles are plain bold white: no accent underline bar.
+        if (false && showAccent) {
             Box(
                 modifier = Modifier
                     .padding(top = NuvioTokens.Space.s6)

@@ -28,16 +28,17 @@ fun HomePosterCard(
     val effectiveLandscapePoster = if (posterCardStyle.alwaysShowLandscapeClearlogo) null else item.landscapePoster
     val images = item.homePosterImages(posterCardStyle, useLandscapeBackdropMode)
 
+    // Netflix Home rows: clean 2:3 portrait artwork only, no title/year text underneath.
     NuvioPosterCard(
         title = item.name,
-        imageUrl = images.imageUrl,
+        imageUrl = item.poster ?: item.rawPosterUrl ?: images.imageUrl,
         modifier = modifier,
-        fallbackImageUrl = images.fallbackImageUrl,
-        shape = images.shape,
-        detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
-        showTitleBelow = !posterCardStyle.hideLabelsEnabled,
-        bottomLeftLogoUrl = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank()) item.logo else null,
-        bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
+        fallbackImageUrl = item.rawPosterUrl ?: images.fallbackImageUrl,
+        shape = NuvioPosterShape.Poster,
+        detailLine = null,
+        showTitleBelow = false,
+        bottomLeftLogoUrl = null,
+        bottomLeftText = null,
         isWatched = isWatched,
         isInLibrary = isInLibrary ?: LocalLibraryMembershipLookup.current.contains(item.id, item.type),
         onClick = onClick,

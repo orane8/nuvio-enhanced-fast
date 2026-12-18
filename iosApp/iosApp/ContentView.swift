@@ -1130,7 +1130,9 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     var usesGlassTabBarOverlay: Bool {
-        tabBarBehavior.usesCompactPill ||
+        // Netflix docked tab bar replaces the floating glass pill on every enabled behavior.
+        tabBarBehavior.isEnabled ||
+            tabBarBehavior.usesCompactPill ||
             (tabBarBehavior.isEnabled && UIDevice.current.userInterfaceIdiom == .pad)
     }
 

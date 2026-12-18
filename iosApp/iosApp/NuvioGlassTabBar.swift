@@ -122,10 +122,8 @@ struct NuvioGlassTabBar: View {
     private var isHidden: Bool { hidesWhenCollapsed && !isExpanded }
 
     var body: some View {
-        segmentedBar
-            .padding(.horizontal, 16)
-            .padding(.bottom, bottomInset)
-            .offset(y: isHidden ? NuvioSegmentedTabBar.height(compact: true) + bottomInset + 24 : 0)
+        netflixDockedBar
+            .offset(y: isHidden ? 120 : 0)
             .opacity(isHidden ? 0 : 1)
             .allowsHitTesting(!isHidden)
             .animation(.easeInOut(duration: 0.22), value: isHidden)
@@ -184,6 +182,91 @@ struct NuvioGlassTabBar: View {
             }
         )
         .frame(height: NuvioSegmentedTabBar.height(compact: isCompactHeight))
+    }
+
+
+    /// Crisp docked Netflix iOS bottom tab bar: dark #121212 at 95% opacity, 0.5pt #262626
+    /// top hairline, edge-to-edge, white active items and #8C8C8C inactive items.
+    private var netflixDockedBar: some View {
+        let tabs = appCoordinator.availableTabs
+        let highlight: NuvioAppTab = selectedTab == .search ? appCoordinator.tabBehindSearch : selectedTab
+        return VStack(spacing: 0) {
+            Rectangle()
+                .fill(Color(red: 0x26 / 255.0, green: 0x26 / 255.0, blue: 0x26 / 255.0))
+                .frame(height: 0.5)
+            HStack(spacing: 0) {
+                ForEach(tabs, id: \.self) { tab in
+                    netflixTabButton(tab: tab, selected: tab == highlight)
+                }
+            }
+            .padding(.top, 7)
+            .padding(.bottom, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .background(
+            Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)
+                .opacity(0.95)
+                .ignoresSafeArea(.container, edges: .bottom)
+        )
+    }
+
+    private func netflixTabButton(tab: NuvioAppTab, selected: Bool) -> some View {
+        let tint = selected ? Color.white : Color(red: 0x8C / 255.0, green: 0x8C / 255.0, blue: 0x8C / 255.0)
+        let content = VStack(spacing: 3) {
+            netflixTabIcon(tab: tab, selected: selected, tint: tint)
+                .frame(width: 24, height: 24)
+            Text(appCoordinator.title(for: tab))
+                .font(.system(size: 10, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .foregroundStyle(tint)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+
+        return Button {
+            if Self.tapHapticsEnabled {
+                Self.tapFeedback.impactOccurred()
+            }
+            if appCoordinator.selectedTab == tab {
+                NativeTabBridgeKt.nativeTabSelect(tabName: tab.rawValue)
+            } else {
+                appCoordinator.selectedTab = tab
+            }
+        } label: {
+            content
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(appCoordinator.title(for: tab)))
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.45)
+                .onEnded { _ in
+                    guard tab == .settings, appCoordinator.isAppReady else { return }
+                    appCoordinator.isProfileSwitcherPresented = true
+                }
+        )
+    }
+
+    @ViewBuilder
+    private func netflixTabIcon(tab: NuvioAppTab, selected: Bool, tint: Color) -> some View {
+        let image = Image(uiImage: iconStore.image(for: tab, selected: selected))
+        if tab == .settings {
+            image
+                .renderingMode(.original)
+                .resizable()
+                .scaledToFit()
+                .clipShape(Circle())
+                .overlay(
+                    Circle().strokeBorder(selected ? Color.white : Color.clear, lineWidth: 1.5)
+                )
+        } else {
+            image
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(tint)
+        }
     }
 
     private func item(for tab: NuvioAppTab) -> some View {

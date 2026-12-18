@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nuvio.app.core.ui.NetflixTokens
+import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
@@ -80,15 +81,21 @@ internal val NETFLIX_CATEGORIES = listOf(
     "Thriller",
 )
 
+internal fun netflixTypeMatchesFilter(type: String, filter: NetflixHomeFilter): Boolean {
+    val t = type.trim().lowercase()
+    return when (filter) {
+        NetflixHomeFilter.ALL -> true
+        NetflixHomeFilter.TV_SHOWS -> t == "series" || t == "tv" || t == "show" || t == "shows" ||
+            t == "tvshow" || t == "anime" || t == "other"
+        NetflixHomeFilter.MOVIES -> t == "movie" || t == "movies" || t == "film"
+    }
+}
+
 internal fun MetaPreview.matchesNetflixFilter(
     filter: NetflixHomeFilter,
     selectedCategory: String?,
 ): Boolean {
-    val typeMatch = when (filter) {
-        NetflixHomeFilter.ALL -> true
-        NetflixHomeFilter.TV_SHOWS -> type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
-        NetflixHomeFilter.MOVIES -> type.equals("movie", ignoreCase = true)
-    }
+    val typeMatch = netflixTypeMatchesFilter(type, filter)
     if (!typeMatch) return false
     if (selectedCategory.isNullOrBlank()) return true
     return genres.any { it.contains(selectedCategory, ignoreCase = true) }
@@ -111,7 +118,9 @@ internal fun NetflixHomeTopBar(
     onCategoriesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val physicalTopInset = platformPhysicalTopInset()
+    val topInset = if (physicalTopInset > statusBarInset) physicalTopInset else statusBarInset
     val hasActiveFilter = activeFilter != NetflixHomeFilter.ALL || !selectedCategory.isNullOrBlank()
 
     Column(
@@ -192,7 +201,7 @@ internal fun NetflixHomeTopBar(
             }
 
             NetflixFilterPill(
-                label = "TV Shows",
+                label = "Shows",
                 selected = activeFilter == NetflixHomeFilter.TV_SHOWS,
                 onClick = {
                     onFilterSelected(
@@ -210,15 +219,6 @@ internal fun NetflixHomeTopBar(
                     )
                 },
             )
-
-            if (onLiveTvClick != null) {
-                NetflixFilterPill(
-                    label = "Live TV",
-                    selected = false,
-                    leadingDot = true,
-                    onClick = onLiveTvClick,
-                )
-            }
 
             NetflixFilterPill(
                 label = selectedCategory ?: "Categories",
@@ -282,10 +282,18 @@ private fun NetflixFilterPill(
 /**
  * Full-screen Netflix iOS translucent dark Categories picker modal.
  */
+internal data class NetflixCategoryEntry(
+    val label: String,
+    val collectionId: String? = null,
+    val folderId: String? = null,
+)
+
 @Composable
 internal fun NetflixCategoriesModal(
     selectedCategory: String?,
+    entries: List<NetflixCategoryEntry>,
     onCategorySelected: (String?) -> Unit,
+    onFolderSelected: (collectionId: String, folderId: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     Dialog(
@@ -295,7 +303,7 @@ internal fun NetflixCategoriesModal(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.92f)),
+                .background(Color.Black.copy(alpha = 0.90f)),
         ) {
             LazyColumn(
                 modifier = Modifier
@@ -319,8 +327,10 @@ internal fun NetflixCategoriesModal(
                             .padding(horizontal = 24.dp, vertical = 4.dp),
                     )
                 }
-                items(NETFLIX_CATEGORIES) { category ->
-                    val isSelected = selectedCategory.equals(category, ignoreCase = true)
+                items(entries) { entry ->
+                    val category = entry.label
+                    val isFolder = entry.collectionId != null && entry.folderId != null
+                    val isSelected = !isFolder && selectedCategory.equals(category, ignoreCase = true)
                     Text(
                         text = category,
                         color = if (isSelected) NetflixTokens.TextPrimary else NetflixTokens.TextSecondary,
@@ -328,7 +338,11 @@ internal fun NetflixCategoriesModal(
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         modifier = Modifier
                             .clickable {
-                                onCategorySelected(category)
+                                if (isFolder) {
+                                    onFolderSelected(entry.collectionId!!, entry.folderId!!)
+                                } else {
+                                    onCategorySelected(category)
+                                }
                                 onDismiss()
                             }
                             .padding(horizontal = 24.dp, vertical = 4.dp),
@@ -410,7 +424,7 @@ internal fun NetflixTop10RowSection(
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = sectionPadding),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(
                 items = topEntries,
@@ -440,7 +454,7 @@ internal fun NetflixTop10RowSection(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .offset(x = (-2).dp, y = 10.dp),
+                            .offset(x = (-2).dp, y = 6.dp),
                     ) {
                         Text(
                             text = rank,
