@@ -1113,6 +1113,7 @@ fun HomeScreen(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val containerMaxHeight = maxHeight
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
         val continueWatchingLayout = rememberContinueWatchingLayout(maxWidth.value, posterCardStyle)
@@ -1193,9 +1194,7 @@ fun HomeScreen(
             ) {
                 item(key = "netflix_home_top_bar", contentType = "top_bar") {
                     val netflixProfileState by ProfileRepository.state.collectAsStateWithLifecycle()
-                    val netflixProfileName = netflixProfileState.profiles
-                        .firstOrNull { it.profileIndex == netflixProfileState.activeProfileIndex }
-                        ?.name
+                    val netflixProfileName = netflixProfileState.activeProfile?.name
                     NetflixHomeTopBar(
                         activeFilter = netflixFilter,
                         selectedCategory = netflixCategory,
@@ -1230,7 +1229,7 @@ fun HomeScreen(
                             when {
                                 isLoading -> HomeSkeletonHero(
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = containerMaxHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = homeSettingsUiState.heroStyle,
                                 )
@@ -1238,7 +1237,7 @@ fun HomeScreen(
                                 homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
                                     items = homeHeroState.items,
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = containerMaxHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = homeSettingsUiState.heroStyle,
                                     listState = homeListState,
@@ -1260,7 +1259,7 @@ fun HomeScreen(
 
                                 else -> HomeHeroReservedSpace(
                                     modifier = Modifier,
-                                    viewportHeight = maxHeight,
+                                    viewportHeight = containerMaxHeight,
                                     mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                     heroStyle = homeSettingsUiState.heroStyle,
                                 )

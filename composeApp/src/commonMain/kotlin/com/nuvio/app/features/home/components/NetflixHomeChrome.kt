@@ -54,7 +54,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.nuvio.app.core.ui.NetflixTokens
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.watching.WatchingState
+import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.features.watching.application.WatchingState
 
 internal enum class NetflixHomeFilter {
     ALL,

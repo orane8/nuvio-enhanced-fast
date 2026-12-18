@@ -61,7 +61,7 @@ internal fun MyNuvioHubScreen(
     // 0 = My List & Library, 1 = Profile & Settings
     var activeSegment by rememberSaveable { mutableIntStateOf(0) }
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
-    val activeProfile = profileState.profiles.firstOrNull { it.profileIndex == profileState.activeProfileIndex }
+    val activeProfile = profileState.activeProfile
 
     LaunchedEffect(state.requestedSettingsPageName) {
         if (!state.requestedSettingsPageName.isNullOrBlank()) {
