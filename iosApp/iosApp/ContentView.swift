@@ -1111,7 +1111,7 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     var availableTabs: [NuvioAppTab] {
-        NuvioAppTab.allCases.filter { $0 != .liveTv || isLiveTvTabVisible }
+        [.home, .liveTv, .search, .settings]
     }
 
     var usesGlassTabBarOverlay: Bool {
@@ -1194,11 +1194,8 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     func activateTab(named tabName: String) {
-        guard let tab = NuvioAppTab.from(kotlinName: tabName) else { return }
-        guard tab != .liveTv || isLiveTvTabVisible else {
-            selectedTab = .home
-            return
-        }
+        guard let parsed = NuvioAppTab.from(kotlinName: tabName) else { return }
+        let tab: NuvioAppTab = parsed == .library ? .settings : parsed
         if tab == .home || isAppReady {
             selectedTab = tab
         }
@@ -1220,8 +1217,8 @@ final class AppNavigationCoordinator: ObservableObject {
             .home: home,
             .search: search,
             .library: library,
-            .liveTv: NuvioAppTab.liveTv.fallbackTitle,
-            .settings: profile,
+            .liveTv: "Live TV",
+            .settings: "My Nuvio",
         ]
         localizedSwitchProfileTitle = switchProfile
         localizedAddProfileTitle = addProfile
@@ -1273,7 +1270,7 @@ final class AppNavigationCoordinator: ObservableObject {
         let requestedTab = NuvioAppTab.from(kotlinName: route.preferredTabName)
             ?? tab(for: origin)
             ?? selectedTab
-        let targetTab = requestedTab == .liveTv && !isLiveTvTabVisible ? .home : requestedTab
+        let targetTab = requestedTab == .library ? .settings : requestedTab
         let target = coordinator(for: targetTab)
         selectedTab = targetTab
         target.push(route, launchSingleTop: launchSingleTop)

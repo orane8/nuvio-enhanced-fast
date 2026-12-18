@@ -264,6 +264,14 @@ internal fun mainFloatingNavigationItems(
     )
     add(
         FloatingNavigationItem(
+            selected = highlightedTab == AppScreenTab.LiveTv,
+            onClick = { onTabSelected(AppScreenTab.LiveTv) },
+            icon = Icons.Filled.Tv,
+            label = stringResource(Res.string.compose_nav_live_tv),
+        ),
+    )
+    add(
+        FloatingNavigationItem(
             selected = highlightedTab == AppScreenTab.Search,
             onClick = { onTabSelected(AppScreenTab.Search) },
             drawable = Res.drawable.sidebar_search,
@@ -272,27 +280,9 @@ internal fun mainFloatingNavigationItems(
     )
     add(
         FloatingNavigationItem(
-            selected = highlightedTab == AppScreenTab.Library,
-            onClick = { onTabSelected(AppScreenTab.Library) },
-            drawable = Res.drawable.sidebar_library,
-            label = stringResource(Res.string.compose_nav_library),
-        ),
-    )
-    if (showLiveTv) {
-        add(
-            FloatingNavigationItem(
-                selected = highlightedTab == AppScreenTab.LiveTv,
-                onClick = { onTabSelected(AppScreenTab.LiveTv) },
-                icon = Icons.Filled.Tv,
-                label = stringResource(Res.string.compose_nav_live_tv),
-            ),
-        )
-    }
-    add(
-        FloatingNavigationItem(
-            selected = highlightedTab == AppScreenTab.Settings,
+            selected = highlightedTab == AppScreenTab.Settings || highlightedTab == AppScreenTab.Library,
             onClick = { onTabSelected(AppScreenTab.Settings) },
-            label = stringResource(Res.string.compose_nav_profile),
+            label = "My Nuvio",
             content = { onClick, iconColorOverride ->
                 ProfileSwitcherTab(
                     selected = highlightedTab == AppScreenTab.Settings,
@@ -325,27 +315,19 @@ internal fun MainClassicNavigationBar(
             contentDescription = stringResource(Res.string.compose_nav_home),
         )
         NavItem(
+            selected = highlightedTab == AppScreenTab.LiveTv,
+            onClick = { onTabSelected(AppScreenTab.LiveTv) },
+            icon = Icons.Filled.Tv,
+            contentDescription = stringResource(Res.string.compose_nav_live_tv),
+        )
+        NavItem(
             selected = highlightedTab == AppScreenTab.Search,
             onClick = { onTabSelected(AppScreenTab.Search) },
             icon = Res.drawable.sidebar_search,
             contentDescription = stringResource(Res.string.compose_nav_search),
         )
         NavItem(
-            selected = highlightedTab == AppScreenTab.Library,
-            onClick = { onTabSelected(AppScreenTab.Library) },
-            icon = Res.drawable.sidebar_library,
-            contentDescription = stringResource(Res.string.compose_nav_library),
-        )
-        if (showLiveTv) {
-            NavItem(
-                selected = highlightedTab == AppScreenTab.LiveTv,
-                onClick = { onTabSelected(AppScreenTab.LiveTv) },
-                icon = Icons.Filled.Tv,
-                contentDescription = stringResource(Res.string.compose_nav_live_tv),
-            )
-        }
-        NavItem(
-            selected = highlightedTab == AppScreenTab.Settings,
+            selected = highlightedTab == AppScreenTab.Settings || highlightedTab == AppScreenTab.Library,
             onClick = { onTabSelected(AppScreenTab.Settings) },
         ) {
             ProfileSwitcherTab(

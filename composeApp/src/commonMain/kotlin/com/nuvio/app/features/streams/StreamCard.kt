@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NetflixTokens
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.features.debrid.DebridProviders
 import androidx.compose.ui.graphics.compositeOver
@@ -81,7 +82,7 @@ internal fun StreamCard(
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val lastUsed = !isCurrent && LocalLastUsedStream.current(stream)
-    val cardShape = RoundedCornerShape(12.dp)
+    val cardShape = RoundedCornerShape(NetflixTokens.StreamCardCornerRadius)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
@@ -106,9 +107,9 @@ internal fun StreamCard(
                     StreamGlassTint
                 },
                 fallback = if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    NetflixTokens.Red.copy(alpha = 0.16f).compositeOver(NetflixTokens.StreamCard)
                 } else {
-                    Color.White.copy(alpha = 0.05f)
+                    NetflixTokens.StreamCard
                 },
                 blurRadius = 18.dp,
                 staticFromBackdrop = true,
@@ -117,11 +118,15 @@ internal fun StreamCard(
                 if (isCurrent || outlined) {
                     Modifier.border(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
+                        color = NetflixTokens.Red.copy(alpha = 0.72f),
                         shape = cardShape,
                     )
                 } else {
-                    Modifier
+                    Modifier.border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = 0.09f),
+                        shape = cardShape,
+                    )
                 },
             )
             .combinedClickable(

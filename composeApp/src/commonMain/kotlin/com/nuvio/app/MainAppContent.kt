@@ -487,8 +487,8 @@ internal fun MainAppContent(
     }
 
     fun activateTab(tab: AppScreenTab) {
-        val destination = if (tab == AppScreenTab.LiveTv && !showLiveTvInNavigation) {
-            AppScreenTab.Home
+        val destination = if (tab == AppScreenTab.Library) {
+            AppScreenTab.Settings
         } else {
             tab
         }
@@ -525,11 +525,7 @@ internal fun MainAppContent(
         }
     }
 
-    LaunchedEffect(showLiveTvInNavigation, selectedTab) {
-        if (!showLiveTvInNavigation && selectedTab == AppScreenTab.LiveTv) {
-            activateTab(AppScreenTab.Home)
-        }
-    }
+    // Live TV is a first-class tab in the Netflix 4-tab layout.
 
     LaunchedEffect(
         liquidGlassNativeTabBarSupported,
@@ -543,9 +539,7 @@ internal fun MainAppContent(
     ) {
         NativeTabBridge.requestedTabs.collectLatest { requestedTab ->
             val requestedAppTab = requestedTab.toAppScreenTab()
-            if (requestedAppTab == AppScreenTab.LiveTv && !showLiveTvInNavigation) {
-                return@collectLatest
-            }
+            // Live TV is always accessible from the 4-tab bar and Home pill.
             if (
                 useNativeNavigation &&
                 currentRoute is TabsRoute &&
@@ -1825,6 +1819,7 @@ internal fun MainAppContent(
                                 onOpenDownload = ::openDownloadedItem,
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
+                                onLiveTvClick = { activateTab(AppScreenTab.LiveTv) },
                                 onLiveTvChannelClick = onLiveTvChannelClick,
                                 onLiveTvVodClick = onLiveTvVodClick,
                                 onSwitchProfile = onSwitchProfile,

@@ -58,6 +58,11 @@ import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.SeriesPrimaryAction
 import com.nuvio.app.features.details.seriesPrimaryAction
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
+import com.nuvio.app.features.home.components.NetflixCategoriesModal
+import com.nuvio.app.features.home.components.NetflixHomeFilter
+import com.nuvio.app.features.home.components.NetflixHomeTopBar
+import com.nuvio.app.features.home.components.NetflixTop10RowSection
+import com.nuvio.app.features.home.components.matchesNetflixFilter
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.HomeHeroReservedSpace
@@ -141,8 +146,12 @@ fun HomeScreen(
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
+    onLiveTvClick: (() -> Unit)? = null,
     onInitialContentRendered: (() -> Unit)? = null,
 ) {
+    var netflixFilter by remember { mutableStateOf(NetflixHomeFilter.ALL) }
+    var netflixCategory by remember { mutableStateOf<String?>(null) }
+    var showCategoriesModal by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
         CollectionRepository.initialize()
@@ -1147,9 +1156,29 @@ fun HomeScreen(
                 listState = homeListState,
                 autoHidesNativeTabBar = true,
             ) {
+                item(key = "netflix_home_top_bar", contentType = "top_bar") {
+                    NetflixHomeTopBar(
+                        activeFilter = netflixFilter,
+                        selectedCategory = netflixCategory,
+                        onFilterSelected = { netflixFilter = it },
+                        onClearFilters = {
+                            netflixFilter = NetflixHomeFilter.ALL
+                            netflixCategory = null
+                        },
+                        onLiveTvClick = onLiveTvClick,
+                        onCategoriesClick = { showCategoriesModal = true },
+                    )
+                }
+
                 if (showHeroSlot) {
                     item(key = "home_hero", contentType = "hero") {
-                        val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
+                        val filteredHeroItems = remember(homeUiState.heroItems, netflixFilter, netflixCategory) {
+                            val filtered = homeUiState.heroItems.filter {
+                                it.matchesNetflixFilter(netflixFilter, netflixCategory)
+                            }
+                            filtered.ifEmpty { homeUiState.heroItems }
+                        }
+                        val homeHeroState = rememberHomeHeroState(filteredHeroItems)
                         Crossfade(
                             targetState = showHeroSkeleton,
                             modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
@@ -1326,11 +1355,12 @@ fun HomeScreen(
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
 
+                        var renderedTop10Row = false
                         keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                             val settingsItem = keyedSettingsItem.value
                             if (settingsItem.isCollection) {
                                 val collection = collectionsMap[settingsItem.key]
-                                if (collection != null) {
+                                if (collection != null && netflixFilter == NetflixHomeFilter.ALL && netflixCategory == null) {
                                     item(key = keyedSettingsItem.lazyKey, contentType = HOME_COLLECTION_ROW_CONTENT_TYPE) {
                                         HomeCollectionRowSection(
                                             collection = collection,
@@ -1343,29 +1373,54 @@ fun HomeScreen(
                                 }
                             } else {
                                 val section = sectionsMap[settingsItem.key]
-                                if (section != null && section.items.isNotEmpty()) {
+                                val filteredEntries = section?.items?.filter {
+                                    it.matchesNetflixFilter(netflixFilter, netflixCategory)
+                                }.orEmpty()
+                                if (section != null && filteredEntries.isNotEmpty()) {
+                                    val isTop10 = !renderedTop10Row && filteredEntries.size >= 3
+                                    if (isTop10) renderedTop10Row = true
                                     item(key = keyedSettingsItem.lazyKey, contentType = HOME_CATALOG_ROW_CONTENT_TYPE) {
-                                        HomeCatalogRowSection(
-                                            section = section,
-                                            entries = section.items.take(HOME_CATALOG_PREVIEW_LIMIT),
-                                            modifier = Modifier.padding(bottom = 12.dp),
-                                            sectionPadding = homeSectionPadding,
-                                            onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
-                                                onCatalogClick?.let { { it(section) } }
-                                            } else {
-                                                null
-                                            },
-                                            watchedKeys = watchedUiState.watchedKeys,
-                                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                            onPosterClick = onPosterClick,
-                                            onPosterLongClick = onPosterLongClick,
-                                        )
+                                        if (isTop10) {
+                                            NetflixTop10RowSection(
+                                                section = section,
+                                                entries = filteredEntries,
+                                                sectionPadding = homeSectionPadding,
+                                                watchedKeys = watchedUiState.watchedKeys,
+                                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                                onPosterClick = onPosterClick,
+                                                onPosterLongClick = onPosterLongClick,
+                                                modifier = Modifier.padding(bottom = 14.dp),
+                                            )
+                                        } else {
+                                            HomeCatalogRowSection(
+                                                section = section,
+                                                entries = filteredEntries.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                                modifier = Modifier.padding(bottom = 12.dp),
+                                                sectionPadding = homeSectionPadding,
+                                                onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
+                                                    onCatalogClick?.let { { it(section) } }
+                                                } else {
+                                                    null
+                                                },
+                                                watchedKeys = watchedUiState.watchedKeys,
+                                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                                onPosterClick = onPosterClick,
+                                                onPosterLongClick = onPosterLongClick,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
+            if (showCategoriesModal) {
+                NetflixCategoriesModal(
+                    selectedCategory = netflixCategory,
+                    onCategorySelected = { netflixCategory = it },
+                    onDismiss = { showCategoriesModal = false },
+                )
             }
         }
     }

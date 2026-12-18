@@ -47,7 +47,7 @@ enum class HomeCatalogRowPlacement(val storageValue: String) {
 
 internal data class HomeCatalogSettingsUiState(
     val heroEnabled: Boolean = true,
-    val heroStyle: HomeHeroStyle = HomeHeroStyle.FULL_BLEED,
+    val heroStyle: HomeHeroStyle = HomeHeroStyle.CARD,
     val heroTrailerPlaybackEnabled: Boolean = false,
     val heroTrailerStartDelaySeconds: Int = HomeCatalogSettingsRepository.DEFAULT_HERO_TRAILER_START_DELAY_SECONDS,
     val heroTrailerStartUnmuted: Boolean = false,
@@ -145,7 +145,7 @@ private data class StoredHomeCatalogPreference(
 @Serializable
 private data class StoredHomeCatalogSettingsPayload(
     val heroEnabled: Boolean = true,
-    val heroStyle: String = HomeHeroStyle.FULL_BLEED.storageValue,
+    val heroStyle: String = HomeHeroStyle.CARD.storageValue,
     val heroTrailerPlaybackEnabled: Boolean = false,
     val heroTrailerStartDelaySeconds: Int = HomeCatalogSettingsRepository.DEFAULT_HERO_TRAILER_START_DELAY_SECONDS,
     val heroTrailerStartUnmuted: Boolean = false,
@@ -184,7 +184,7 @@ object HomeCatalogSettingsRepository {
             preferencesRef.value = value
         }
     private var heroEnabled = true
-    private var heroStyle = HomeHeroStyle.FULL_BLEED
+    private var heroStyle = HomeHeroStyle.CARD
     private var heroTrailerPlaybackEnabled = false
     private var heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
     private var heroTrailerStartUnmuted = false
@@ -197,7 +197,7 @@ object HomeCatalogSettingsRepository {
         hasLoaded = false
         preferences = emptyMap()
         heroEnabled = true
-        heroStyle = HomeHeroStyle.FULL_BLEED
+        heroStyle = HomeHeroStyle.CARD
         heroTrailerPlaybackEnabled = false
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
@@ -220,7 +220,7 @@ object HomeCatalogSettingsRepository {
         lastCollectionSync = null
         preferences = emptyMap()
         heroEnabled = true
-        heroStyle = HomeHeroStyle.FULL_BLEED
+        heroStyle = HomeHeroStyle.CARD
         heroTrailerPlaybackEnabled = false
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
@@ -408,7 +408,7 @@ object HomeCatalogSettingsRepository {
     fun resetToDefaults() {
         ensureLoaded()
         heroEnabled = true
-        heroStyle = HomeHeroStyle.FULL_BLEED
+        heroStyle = HomeHeroStyle.CARD
         heroTrailerPlaybackEnabled = false
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false

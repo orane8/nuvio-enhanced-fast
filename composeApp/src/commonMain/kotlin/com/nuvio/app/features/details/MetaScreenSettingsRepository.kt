@@ -48,8 +48,8 @@ data class MetaScreenSettingsUiState(
     val heroTrailerStartDelaySeconds: Int = MetaScreenSettingsRepository.DEFAULT_HERO_TRAILER_START_DELAY_SECONDS,
     val heroTrailerStartUnmuted: Boolean = false,
     val iconActionRow: Boolean = true,
-    val tabLayout: Boolean = false,
-    val episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal,
+    val tabLayout: Boolean = true,
+    val episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.List,
     val blurUnwatchedEpisodes: Boolean = false,
     val posterTransitionEnabled: Boolean = false,
     val showOverallRatings: Boolean = true,
@@ -135,8 +135,8 @@ private data class StoredMetaScreenSettingsPayload(
     val heroTrailerStartUnmuted: Boolean = false,
     val iconActionRow: Boolean = true,
     @SerialName("tvStyleLayout")
-    val tabLayout: Boolean = false,
-    val episodeCardStyle: String = "horizontal",
+    val tabLayout: Boolean = true,
+    val episodeCardStyle: String = "list",
     @SerialName("blur_unwatched_episodes")
     val blurUnwatchedEpisodes: Boolean = false,
     @SerialName("poster_transition_enabled")
@@ -229,8 +229,8 @@ object MetaScreenSettingsRepository {
     private var heroTrailerStartDelaySeconds: Int = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
     private var heroTrailerStartUnmuted: Boolean = false
     private var iconActionRow: Boolean = true
-    private var tabLayout: Boolean = false
-    private var episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal
+    private var tabLayout: Boolean = true
+    private var episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.List
     private var blurUnwatchedEpisodes: Boolean = false
     private var showOverallRatings: Boolean = true
     private var episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
@@ -259,7 +259,7 @@ object MetaScreenSettingsRepository {
                 iconActionRow = parsed.iconActionRow
                 tabLayout = parsed.tabLayout
                 episodeCardStyle = MetaEpisodeCardStyle.parse(parsed.episodeCardStyle)
-                    ?: MetaEpisodeCardStyle.Horizontal
+                    ?: MetaEpisodeCardStyle.List
                 blurUnwatchedEpisodes = parsed.blurUnwatchedEpisodes
                 posterTransitionEnabled = parsed.posterTransitionEnabled
                 showOverallRatings = parsed.showOverallRatings
@@ -285,8 +285,8 @@ object MetaScreenSettingsRepository {
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
         iconActionRow = true
-        tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
+        tabLayout = true
+        episodeCardStyle = MetaEpisodeCardStyle.List
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         showOverallRatings = true
@@ -418,8 +418,8 @@ object MetaScreenSettingsRepository {
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
         iconActionRow = true
-        tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
+        tabLayout = true
+        episodeCardStyle = MetaEpisodeCardStyle.List
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         showOverallRatings = true
@@ -487,8 +487,8 @@ object MetaScreenSettingsRepository {
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
         iconActionRow = true
-        tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
+        tabLayout = true
+        episodeCardStyle = MetaEpisodeCardStyle.List
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         showOverallRatings = true

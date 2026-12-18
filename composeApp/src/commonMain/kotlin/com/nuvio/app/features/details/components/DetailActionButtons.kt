@@ -51,7 +51,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.AppIconResource
+import com.nuvio.app.core.ui.NetflixTokens
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
@@ -109,9 +112,9 @@ fun DetailActionButtons(
     onRateClick: (() -> Unit)? = null,
 ) {
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
-    val buttonHeight = if (isTablet) 56.dp else 52.dp
+    val buttonHeight = if (isTablet) 52.dp else 46.dp
     val iconButtonSize = buttonHeight
-    val playShape = RoundedCornerShape(40.dp)
+    val playShape = RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius)
     val hapticFeedback = LocalHapticFeedback.current
     var actionsExpanded by remember { mutableStateOf(false) }
     val menuProgress by animateFloatAsState(
@@ -139,11 +142,44 @@ fun DetailActionButtons(
                 onPlayLongClick = onPlayLongClick,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (onDownloadClick != null) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(buttonHeight),
+                    shape = playShape,
+                    color = NetflixTokens.ButtonDark,
+                    contentColor = NetflixTokens.TextPrimary,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button, onClick = onDownloadClick)
+                            .height(buttonHeight),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(if (isTablet) 20.dp else 18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(Res.string.details_download_action),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
             if (iconActions.isNotEmpty()) {
                 DetailIconActionRow(
                     actions = iconActions,
                     preferredSize = iconButtonSize,
-                    preferredSpacing = if (isTablet) 20.dp else 16.dp,
+                    preferredSpacing = if (isTablet) 24.dp else 20.dp,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -402,7 +438,7 @@ fun DetailActions(
         },
         isTablet = isTablet,
         onPlayClick = onPlayClick,
-        onDownloadClick = onDownloadClick.takeIf { !iconActionRow },
+        onDownloadClick = onDownloadClick,
         onPlayLongClick = onPlayLongClick,
         userRating = userRating,
         onRateClick = onRateClick,
@@ -455,9 +491,8 @@ private fun detailActionSet(
     val playFromStartLabel = stringResource(Res.string.details_action_start_from_beginning)
     val externalLabel = stringResource(Res.string.streams_open_external_player)
     val iconActions = buildList {
-        onDownloadClick?.let { download ->
-            add(DetailSecondaryAction(label = downloadLabel, icon = Icons.Rounded.Download, onClick = download))
-        }
+        add(saveAction)
+        add(watchedAction)
         onPlayFromStartClick?.let { playFromStart ->
             add(DetailSecondaryAction(label = playFromStartLabel, icon = Icons.Rounded.Replay, onClick = playFromStart))
         }
@@ -471,8 +506,6 @@ private fun detailActionSet(
                 ),
             )
         }
-        add(watchedAction)
-        add(saveAction)
     }
     return DetailActionSet(shuffleAction, watchedAction, saveAction, iconActions)
 }
@@ -651,64 +684,47 @@ internal fun DetailIconAction(
     drawable: DrawableResource? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val glassActive = !active && isAmbientLiquidGlassActive()
-    Surface(
+    Column(
         modifier = modifier
             .graphicsLayer {
                 alpha = progress
                 scaleX = 0.86f + (0.14f * progress)
                 scaleY = 0.86f + (0.14f * progress)
             }
-            .then(
-                if (glassActive) {
-                    Modifier.ambientLiquidGlass(
-                        shape = CircleShape,
-                        tint = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        fallback = Color.Transparent,
-                    )
-                } else {
-                    Modifier
-                },
-            ),
-        shape = CircleShape,
-        color = if (active) {
-            MaterialTheme.colorScheme.onBackground
-        } else if (glassActive) {
-            Color.Transparent
-        } else {
-            backdropControlColor(MaterialTheme.colorScheme.surfaceVariant)
-        },
-        contentColor = if (active) {
-            MaterialTheme.colorScheme.background
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        tonalElevation = 6.dp,
+            .clip(RoundedCornerShape(8.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                role = Role.Button,
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    role = Role.Button,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (drawable != null) {
-                Icon(
-                    painter = painterResource(drawable),
-                    contentDescription = label,
-                    modifier = Modifier.size(21.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    modifier = Modifier.size(21.dp),
-                )
-            }
+        val tint = if (active) NetflixTokens.Red else NetflixTokens.TextPrimary
+        if (drawable != null) {
+            Icon(
+                painter = painterResource(drawable),
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(22.dp),
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(22.dp),
+            )
         }
+        Text(
+            text = label,
+            color = if (active) NetflixTokens.TextPrimary else NetflixTokens.TextSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -726,24 +742,10 @@ private fun PlayButton(
     modifier: Modifier = Modifier,
 ) {
         Surface(
-            modifier = modifier
-                .height(buttonHeight)
-                .then(
-                    if (playEnabled) {
-                        Modifier
-                            .clip(playShape)
-                            .background(MaterialTheme.themePalette.accentBrush())
-                    } else {
-                        Modifier
-                    },
-                ),
+            modifier = modifier.height(buttonHeight),
             shape = playShape,
-            color = if (playEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (playEnabled) {
-                MaterialTheme.nuvio.colors.onAccent
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            },
+            color = if (playEnabled) Color.White else NetflixTokens.ButtonDark,
+            contentColor = if (playEnabled) Color.Black else NetflixTokens.TextSecondary.copy(alpha = 0.5f),
         ) {
             Row(
                 modifier = Modifier

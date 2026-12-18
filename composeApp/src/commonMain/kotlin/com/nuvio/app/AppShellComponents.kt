@@ -158,6 +158,7 @@ internal data class AppTabActions(
     val onOpenDownload: ((DownloadItem) -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    val onLiveTvClick: (() -> Unit)? = null,
     val onLiveTvChannelClick: (LiveTvChannel) -> Unit = {},
     val onLiveTvVodClick: (LiveTvVodPlayback) -> Unit = {},
     val onSwitchProfile: (() -> Unit)? = null,
@@ -212,6 +213,7 @@ internal fun AppTabHost(
                             onContinueWatchingLongPress = actions.onContinueWatchingLongPress,
                             continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                             onFolderClick = actions.onFolderClick,
+                            onLiveTvClick = actions.onLiveTvClick,
                             onInitialContentRendered = actions.onInitialHomeContentRendered,
                         )
                     }
@@ -257,31 +259,12 @@ internal fun AppTabHost(
             }
 
             AppScreenTab.Settings -> {
-                SettingsScreen(
+                MyNuvioHubScreen(
+                    selectedTab = selectedTab,
+                    requests = requests,
+                    state = state,
+                    actions = actions,
                     modifier = Modifier.fillMaxSize(),
-                    rootActionRequests = requests.settingsRootActionRequests,
-                    requestedPageName = state.requestedSettingsPageName,
-                    onRequestedPageConsumed = actions.onRequestedSettingsPageConsumed,
-                    rootActionsEnabled = state.rootActionsEnabled,
-                    isSelectedTab = selectedTab == AppScreenTab.Settings,
-                    onNavigatePage = actions.onSettingsPageClick,
-                    onSwitchProfile = actions.onSwitchProfile,
-                    onEditProfile = actions.onEditProfile,
-                    onPosterClick = actions.onPosterClick,
-                    onHomescreenClick = actions.onHomescreenSettingsClick,
-                    onCatalogsClick = actions.onCatalogsSettingsClick,
-                    onMetaScreenClick = actions.onMetaScreenSettingsClick,
-                    onContinueWatchingClick = actions.onContinueWatchingSettingsClick,
-                    onAddonsClick = actions.onAddonsSettingsClick,
-                    onPluginsClick = actions.onPluginsSettingsClick,
-                    onAccountClick = actions.onAccountSettingsClick,
-                    onSupportersContributorsClick = actions.onSupportersContributorsSettingsClick,
-                    onLicensesAttributionsClick = actions.onLicensesAttributionsSettingsClick,
-                    onWhatsNewClick = actions.onWhatsNewSettingsClick,
-                    onCheckForUpdatesClick = actions.onCheckForUpdatesClick,
-                    onTestUpdateBannerClick = actions.onTestUpdateBannerClick,
-                    onCollectionsClick = actions.onCollectionsSettingsClick,
-                    onWatchPartyClick = actions.onWatchPartySettingsClick,
                 )
             }
         }

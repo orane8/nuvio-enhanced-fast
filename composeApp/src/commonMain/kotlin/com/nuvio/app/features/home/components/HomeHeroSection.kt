@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -35,7 +36,15 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Star
+import com.nuvio.app.core.ui.NetflixTokens
+import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.library.LocalLibraryMembershipLookup
+import com.nuvio.app.features.library.toLibraryItem
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
@@ -110,7 +119,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -167,9 +175,9 @@ internal const val TMDB_POSTER_HEIGHT_RATIO = 1.5f
 internal const val BACKDROP_HEIGHT_RATIO = 9f / 16f
 
 private const val CARD_WIDE_MAX_VIEWPORT_FRACTION = 0.72f
-internal val HERO_CARD_CORNER_RADIUS = 28.dp
-internal val HERO_CARD_HORIZONTAL_PADDING = 12.dp
-internal val HERO_CARD_TOP_PADDING = 8.dp
+internal val HERO_CARD_CORNER_RADIUS = 12.dp
+internal val HERO_CARD_HORIZONTAL_PADDING = 16.dp
+internal val HERO_CARD_TOP_PADDING = 4.dp
 
 internal fun heroUsesWideArtwork(
     maxWidth: Dp,
@@ -272,7 +280,7 @@ internal fun HomeHeroSection(
     val useNativeNavigation = LocalUseNativeNavigation.current
     val cardInsetModifier = if (isCardStyle) {
         Modifier.padding(
-            top = statusBarTopPadding + HERO_CARD_TOP_PADDING,
+            top = HERO_CARD_TOP_PADDING,
             start = HERO_CARD_HORIZONTAL_PADDING,
             end = HERO_CARD_HORIZONTAL_PADDING,
         )
@@ -299,7 +307,14 @@ internal fun HomeHeroSection(
                     coroutineScope = coroutineScope,
                     onTouch = { heroTouchCount += 1 },
                 )
-                .clip(heroShape),
+                .clip(heroShape)
+                .then(
+                    if (isCardStyle) {
+                        Modifier.border(1.dp, NetflixTokens.SubtleBorder, heroShape)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             val baseLayout = homeHeroLayout(
                 maxWidthDp = maxWidth.value,
@@ -587,13 +602,143 @@ internal fun HomeHeroSection(
                     }
 
                     if (isCardStyle) {
+                        val libraryLookup = LocalLibraryMembershipLookup.current
+                        val isInMyList = libraryLookup.contains(currentItem.id, currentItem.type)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to Color.Transparent,
+                                            0.45f to Color.Transparent,
+                                            0.72f to Color.Black.copy(alpha = 0.62f),
+                                            1.0f to Color.Black.copy(alpha = 0.94f),
+                                        ),
+                                    ),
+                                )
                                 .clickable(enabled = onItemClick != null) {
                                     onItemClick?.invoke(currentItem)
                                 },
                         )
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            val heroLogoUrl = currentItem.logo?.takeIf { it.isNotBlank() }
+                            var heroLogoFailed by remember(currentItem.id, heroLogoUrl) { mutableStateOf(false) }
+                            if (heroLogoUrl != null && !heroLogoFailed) {
+                                AsyncImage(
+                                    model = heroLogoUrl,
+                                    contentDescription = currentItem.name,
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.72f)
+                                        .height(64.dp),
+                                    contentScale = ContentScale.Fit,
+                                    onError = { heroLogoFailed = true },
+                                )
+                            } else {
+                                Text(
+                                    text = currentItem.name,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Black,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            val genreLine = remember(currentItem) {
+                                buildList {
+                                    currentItem.genres.take(3).forEach { add(it) }
+                                    currentItem.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                }.joinToString(" • ")
+                            }
+                            if (genreLine.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = genreLine,
+                                    color = Color.White.copy(alpha = 0.88f),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // Exact Netflix iOS 50/50 split Play + My List buttons
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                        .clip(RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius))
+                                        .background(Color.White)
+                                        .clickable(enabled = onItemClick != null) {
+                                            onItemClick?.invoke(currentItem)
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.PlayArrow,
+                                        contentDescription = null,
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Play",
+                                        color = Color.Black,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                        .clip(RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius))
+                                        .background(Color(0xD9262626))
+                                        .clickable {
+                                            coroutineScope.launch {
+                                                runCatching {
+                                                    LibraryRepository.toggleSaved(
+                                                        currentItem.toLibraryItem(savedAtEpochMs = 0L),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = if (isInMyList) Icons.Filled.Check else Icons.Filled.Add,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "My List",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
                     } else {
                         Box(
                             modifier = Modifier

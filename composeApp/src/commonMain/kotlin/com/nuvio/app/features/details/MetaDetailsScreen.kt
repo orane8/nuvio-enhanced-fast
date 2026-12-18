@@ -1,5 +1,9 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import com.nuvio.app.core.ui.NetflixTokens
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.isIos
 import com.nuvio.app.features.tracking.providerId
@@ -2704,8 +2708,29 @@ private fun ConfiguredMetaSections(
         }
     }
 
-    if (!settings.tabLayout) {
-        enabledItems.forEach { section -> RenderSection(section.key) }
+    val netflixTabKeys = setOf(
+        MetaScreenSectionKey.EPISODES,
+        MetaScreenSectionKey.MORE_LIKE_THIS,
+        MetaScreenSectionKey.TRAILERS,
+    )
+    val netflixTabMembers = enabledItems.filter { it.key in netflixTabKeys && sectionHasContent(it.key) }
+
+    if (!settings.tabLayout || enabledItems.none { it.tabGroup != null }) {
+        var renderedNetflixTabs = false
+        enabledItems.forEach { section ->
+            if (section.key in netflixTabKeys && netflixTabMembers.size >= 2) {
+                if (!renderedNetflixTabs) {
+                    renderedNetflixTabs = true
+                    TabbedSectionGroup(
+                        tabs = netflixTabMembers.map { it.key to it.title },
+                    ) { activeKey ->
+                        RenderSection(activeKey, showHeader = false)
+                    }
+                }
+            } else {
+                RenderSection(section.key)
+            }
+        }
     } else {
         val processedGroups = mutableSetOf<Int>()
 
@@ -2749,39 +2774,52 @@ private fun TabbedSectionGroup(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val titleSize = if (maxWidth >= 720.dp) 22.sp else 20.sp
-            val headerStyle = MaterialTheme.typography.titleLarge.copy(
-                fontSize = titleSize,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        // Exact Netflix iOS tabbed bar with #E50914 red top indicator bar
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.12f)),
             )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
                 tabs.forEachIndexed { index, (_, title) ->
-                    if (index > 0) {
-                        Text(
-                            text = "|",
-                            style = headerStyle,
-                            color = headerColor.copy(alpha = 0.45f),
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                        )
-                    }
-
-                    Text(
-                        text = title,
-                        style = headerStyle,
-                        color = if (index == selectedIndex) {
-                            headerColor
-                        } else {
-                            headerColor.copy(alpha = 0.55f)
-                        },
-                        maxLines = 1,
+                    val isSelected = index == selectedIndex
+                    Column(
                         modifier = Modifier
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) { selectedIndex = index },
-                    )
+                        horizontalAlignment = Alignment.Start,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(if (isSelected) 54.dp else 0.dp)
+                                .height(3.dp)
+                                .background(if (isSelected) NetflixTokens.Red else Color.Transparent),
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) {
+                                    androidx.compose.ui.text.font.FontWeight.Bold
+                                } else {
+                                    androidx.compose.ui.text.font.FontWeight.Medium
+                                },
+                            ),
+                            color = if (isSelected) NetflixTokens.TextPrimary else NetflixTokens.TextSecondary,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

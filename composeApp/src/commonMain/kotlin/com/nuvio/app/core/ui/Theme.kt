@@ -30,8 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.Font
 
-val LocalAppTheme = staticCompositionLocalOf { AppTheme.WHITE }
-val LocalThemePalette = staticCompositionLocalOf { ThemeColors.White }
+val LocalAppTheme = staticCompositionLocalOf { AppTheme.CRIMSON }
+val LocalThemePalette = staticCompositionLocalOf { ThemeColors.Crimson }
 
 val MaterialTheme.themePalette: ThemeColorPalette
     @Composable
@@ -54,12 +54,12 @@ private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false
     secondary = palette.secondaryVariant,
     onSecondary = palette.onSecondaryVariant,
     background = if (amoled) Color.Black else palette.background,
-    onBackground = Color(0xFFF5F7F8),
+    onBackground = Color(0xFFFFFFFF),
     surface = palette.backgroundElevated,
-    onSurface = Color(0xFFF5F7F8),
+    onSurface = Color(0xFFFFFFFF),
     surfaceVariant = palette.backgroundCard,
-    onSurfaceVariant = Color(0xFF969CA3),
-    outline = Color(0xFF252A2A),
+    onSurfaceVariant = Color(0xFFB3B3B3),
+    outline = Color(0xFF2B2B2B),
     error = Color(0xFFE36A8A),
     onError = Color(0xFFFCE5EC),
 )
@@ -210,7 +210,7 @@ private val NuvioRippleConfiguration = RippleConfiguration(
 @Composable
 fun NuvioTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    appTheme: AppTheme = AppTheme.WHITE,
+    appTheme: AppTheme = AppTheme.CRIMSON,
     amoled: Boolean = false,
     customThemeColors: CustomThemeColors = CustomThemeColors.Default,
     content: @Composable () -> Unit,
