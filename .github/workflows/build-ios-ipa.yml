@@ -44,15 +44,17 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Drop iOS 27.1-only foldable APIs when the SDK lacks them
+      - name: Verify no iOS 27.1-only APIs remain in Swift sources
         run: |
           set -euo pipefail
           sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
           echo "iOS SDK: ${sdk}"
-          if [[ "$(printf '%s\n' 27.1 "$sdk" | sort -V | head -n1)" != "27.1" ]]; then
-            python3 scripts/compat-xcode26-ios.py
-            xcrun swiftc -frontend -parse iosApp/iosApp/ContentView.swift
+          if grep -rnE 'reservedRegions|verticalBarEdge|UIHingeInteraction|toolbarVerticalBehavior|systemTraitsAffectingVerticalBarEdge|#available\(iOS 27' iosApp --include='*.swift' --include='*.m' --include='*.h'; then
+            echo "iOS 27.1-only API references remain; they do not compile with the Xcode 26 SDK." >&2
+            exit 1
           fi
+          echo "No iOS 27.1-only API references found."
+          xcrun swiftc -frontend -parse iosApp/iosApp/ContentView.swift
 
       - name: Constrain Gradle memory for the hosted runner
         run: |
