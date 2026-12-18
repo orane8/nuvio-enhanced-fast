@@ -299,10 +299,30 @@ object HomeRepository {
                     title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
                 )
             }
-        if (entries.isNotEmpty() || currentDefinitions.isNotEmpty()) {
-            lastPublishedEntries = entries
+        // Netflix Home never shows collection banner rows, so if the profile's saved catalog
+        // settings disabled every live catalog row, fall back to all available live catalog
+        // sections instead of leaving Home empty below Continue Watching.
+        val effectiveEntries = if (entries.isEmpty()) {
+            currentDefinitions
+                .let { orderHomeCatalogDefinitions(it, snapshot) }
+                .mapNotNull { definition ->
+                    val section = cachedSections[definition.cacheKey]
+                        ?.withPosterOverlay()
+                        ?.withReleaseFilter()
+                        ?: return@mapNotNull null
+                    if (section.items.isEmpty()) return@mapNotNull null
+                    val customTitle = preferences[definition.key]?.customTitle.orEmpty()
+                    definition.cacheKey to section.copy(
+                        title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
+                    )
+                }
+        } else {
+            entries
         }
-        val sections = entries.map { (_, section) -> section }
+        if (effectiveEntries.isNotEmpty() || currentDefinitions.isNotEmpty()) {
+            lastPublishedEntries = effectiveEntries
+        }
+        val sections = effectiveEntries.map { (_, section) -> section }
 
         if (snapshot.heroEnabled && !heroSourcesResolved) {
             _uiState.value = HomeUiState(

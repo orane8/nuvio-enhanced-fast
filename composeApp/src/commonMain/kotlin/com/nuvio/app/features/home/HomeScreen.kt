@@ -14,9 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -1203,23 +1208,11 @@ fun HomeScreen(
                 listState = homeListState,
                 autoHidesNativeTabBar = true,
             ) {
-                item(key = "netflix_home_top_bar", contentType = "top_bar") {
-                    val netflixProfileState by ProfileRepository.state.collectAsStateWithLifecycle()
-                    val netflixProfileName = netflixProfileState.activeProfile?.name
-                    NetflixHomeTopBar(
-                        activeFilter = netflixFilter,
-                        selectedCategory = netflixCategory,
-                        profileName = netflixProfileName,
-                        onDownloadsClick = onDownloadsClick,
-                        onSearchClick = onSearchClick,
-                        onFilterSelected = { netflixFilter = it },
-                        onClearFilters = {
-                            netflixFilter = NetflixHomeFilter.ALL
-                            netflixCategory = null
-                        },
-                        onLiveTvClick = onLiveTvClick,
-                        onCategoriesClick = { showCategoriesModal = true },
-                    )
+                item(key = "netflix_home_top_bar_space", contentType = "top_bar") {
+                    val spacerStatusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    val spacerPhysicalInset = platformPhysicalTopInset()
+                    val spacerTopInset = if (spacerPhysicalInset > spacerStatusInset) spacerPhysicalInset else spacerStatusInset
+                    Spacer(modifier = Modifier.fillMaxWidth().height(spacerTopInset + 96.dp))
                 }
 
                 if (showHeroSlot) {
@@ -1412,6 +1405,19 @@ fun HomeScreen(
                         )
 
                         var renderedTop10Row = false
+                        // Catalog rows reachable through the saved Home order. If the order only
+                        // contains collection rows (hidden on Netflix Home), fall back to the live
+                        // sections directly so Home is never empty below Continue Watching.
+                        val orderedCatalogRowCount = enabledHomeItems.count { item ->
+                            !item.isCollection && sectionsMap[item.key]?.items?.isNotEmpty() == true
+                        }
+                        val fallbackCatalogSections = if (orderedCatalogRowCount == 0) {
+                            homeUiState.sections.filter { section -> section.items.isNotEmpty() }
+                        } else {
+                            emptyList()
+                        }
+                        val keyedFallbackCatalogSections = fallbackCatalogSections
+                            .withDuplicateSafeLazyKeys(HomeCatalogSection::key)
                         keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                             val settingsItem = keyedSettingsItem.value
                             if (settingsItem.isCollection) {
@@ -1470,8 +1476,77 @@ fun HomeScreen(
                                 }
                             }
                         }
+                        keyedFallbackCatalogSections.forEach { keyedSection ->
+                            val section = keyedSection.value
+                            val filteredEntries = section.items.filter {
+                                it.matchesNetflixFilter(netflixFilter, netflixCategory)
+                            }
+                            if (filteredEntries.isNotEmpty()) {
+                                val isTop10 = !renderedTop10Row && filteredEntries.size >= 3
+                                if (isTop10) renderedTop10Row = true
+                                item(key = "fallback_" + keyedSection.lazyKey, contentType = HOME_CATALOG_ROW_CONTENT_TYPE) {
+                                    if (isTop10) {
+                                        NetflixTop10RowSection(
+                                            section = section,
+                                            entries = filteredEntries,
+                                            sectionPadding = homeSectionPadding,
+                                            watchedKeys = watchedUiState.watchedKeys,
+                                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                            onPosterClick = onPosterClick,
+                                            onPosterLongClick = onPosterLongClick,
+                                            modifier = Modifier.padding(bottom = 14.dp),
+                                        )
+                                    } else {
+                                        HomeCatalogRowSection(
+                                            section = section,
+                                            entries = filteredEntries.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                            modifier = Modifier.padding(bottom = 12.dp),
+                                            sectionPadding = homeSectionPadding,
+                                            onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
+                                                onCatalogClick?.let { { it(section) } }
+                                            } else {
+                                                null
+                                            },
+                                            watchedKeys = watchedUiState.watchedKeys,
+                                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                            onPosterClick = onPosterClick,
+                                            onPosterLongClick = onPosterLongClick,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
+            }
+            // Pinned Netflix iOS top bar: stays visible above the hero while scrolling.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.72f),
+                            1.0f to Color.Black.copy(alpha = 0.0f),
+                        ),
+                    ),
+            ) {
+                val netflixProfileState by ProfileRepository.state.collectAsStateWithLifecycle()
+                val netflixProfileName = netflixProfileState.activeProfile?.name
+                NetflixHomeTopBar(
+                    activeFilter = netflixFilter,
+                    selectedCategory = netflixCategory,
+                    profileName = netflixProfileName,
+                    onDownloadsClick = onDownloadsClick,
+                    onSearchClick = onSearchClick,
+                    onFilterSelected = { netflixFilter = it },
+                    onClearFilters = {
+                        netflixFilter = NetflixHomeFilter.ALL
+                        netflixCategory = null
+                    },
+                    onLiveTvClick = onLiveTvClick,
+                    onCategoriesClick = { showCategoriesModal = true },
+                )
             }
             if (showCategoriesModal) {
                 val netflixCategoryEntries = remember(collections, homeUiState.sections) {
