@@ -6,7 +6,15 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.nuvio.app.core.ui.rememberArtworkDominantColor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -147,6 +155,8 @@ fun HomeScreen(
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onLiveTvClick: (() -> Unit)? = null,
+    onSearchClick: (() -> Unit)? = null,
+    onDownloadsClick: (() -> Unit)? = null,
     onInitialContentRendered: (() -> Unit)? = null,
 ) {
     var netflixFilter by remember { mutableStateOf(NetflixHomeFilter.ALL) }
@@ -1149,7 +1159,32 @@ fun HomeScreen(
         }
 
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
+          // Subtle Netflix-style ambient wash: the featured poster tint glows behind the header
+          // and framed hero card, then fades into black below the hero.
+          val netflixAmbientTint = rememberArtworkDominantColor(activeHeroArtworkUrl)
+          Box(
+              modifier = Modifier
+                  .fillMaxSize()
+                  .background(Color.Black),
+          ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(620.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to (netflixAmbientTint ?: Color(0xFF3A1418)).copy(alpha = 0.55f),
+                                0.35f to (netflixAmbientTint ?: Color(0xFF3A1418)).copy(alpha = 0.32f),
+                                0.7f to (netflixAmbientTint ?: Color(0xFF3A1418)).copy(alpha = 0.10f),
+                                1.0f to Color.Transparent,
+                            ),
+                        ),
+                    ),
+            )
             NuvioScreen(
+                transparentBackground = true,
                 modifier = Modifier.fillMaxSize().then(heroStretchModifier),
                 horizontalPadding = 0.dp,
                 topPadding = if (showHeroSlot) 0.dp else null,
@@ -1157,9 +1192,16 @@ fun HomeScreen(
                 autoHidesNativeTabBar = true,
             ) {
                 item(key = "netflix_home_top_bar", contentType = "top_bar") {
+                    val netflixProfileState by ProfileRepository.state.collectAsStateWithLifecycle()
+                    val netflixProfileName = netflixProfileState.profiles
+                        .firstOrNull { it.profileIndex == netflixProfileState.activeProfileIndex }
+                        ?.name
                     NetflixHomeTopBar(
                         activeFilter = netflixFilter,
                         selectedCategory = netflixCategory,
+                        profileName = netflixProfileName,
+                        onDownloadsClick = onDownloadsClick,
+                        onSearchClick = onSearchClick,
                         onFilterSelected = { netflixFilter = it },
                         onClearFilters = {
                             netflixFilter = NetflixHomeFilter.ALL
@@ -1422,6 +1464,7 @@ fun HomeScreen(
                     onDismiss = { showCategoriesModal = false },
                 )
             }
+          }
         }
     }
 }

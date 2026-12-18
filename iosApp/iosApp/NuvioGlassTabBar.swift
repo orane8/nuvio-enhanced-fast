@@ -163,6 +163,12 @@ struct NuvioGlassTabBar: View {
             },
             onReselect: { index in
                 guard tabs.indices.contains(index) else { return }
+                // Search is shown as an overlay above the tab it was opened from; tapping that
+                // tab again closes Search and returns to it.
+                if appCoordinator.selectedTab == .search {
+                    appCoordinator.selectedTab = tabs[index]
+                    return
+                }
                 NativeTabBridgeKt.nativeTabSelect(tabName: tabs[index].rawValue)
             },
             onLongPress: { index in

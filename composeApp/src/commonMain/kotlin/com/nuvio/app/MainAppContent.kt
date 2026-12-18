@@ -1820,6 +1820,7 @@ internal fun MainAppContent(
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onLiveTvClick = { activateTab(AppScreenTab.LiveTv) },
+                                onSearchClick = { activateTab(AppScreenTab.Search) },
                                 onLiveTvChannelClick = onLiveTvChannelClick,
                                 onLiveTvVodClick = onLiveTvVodClick,
                                 onSwitchProfile = onSwitchProfile,

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -109,6 +110,13 @@ internal fun MyNuvioHubScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    actions.onSearchClick?.let { openSearch ->
+                        MyNuvioHeaderIconButton(
+                            icon = Icons.Rounded.Search,
+                            contentDescription = "Search",
+                            onClick = openSearch,
+                        )
+                    }
                     MyNuvioHeaderIconButton(
                         icon = Icons.Rounded.Download,
                         contentDescription = "Downloads",

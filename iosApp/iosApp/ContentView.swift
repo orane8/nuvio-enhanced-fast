@@ -1031,6 +1031,11 @@ final class AppNavigationCoordinator: ObservableObject {
     @Published var selectedTab: NuvioAppTab = .home {
         didSet {
             if selectedTab != oldValue {
+                if selectedTab != .search && selectedTab != .library && oldValue != .search {
+                    tabBehindSearch = selectedTab
+                } else if selectedTab != .search && selectedTab != .library && oldValue == .search {
+                    tabBehindSearch = selectedTab
+                }
                 setTabBarVisible(true)
                 refreshSelectedTabDepth()
                 NativeTabBridgeKt.nativeTabVisibilityChanged(tabName: selectedTab.rawValue)
@@ -1110,8 +1115,18 @@ final class AppNavigationCoordinator: ObservableObject {
         [homeCoordinator, searchCoordinator, libraryCoordinator, liveTvCoordinator, settingsCoordinator]
     }
 
+    /// Netflix iOS-style 3-tab bar: Home | Live TV | My Nuvio.
+    /// Search stays mounted (see searchOverlay) and is opened from the header magnifier.
     var availableTabs: [NuvioAppTab] {
-        [.home, .liveTv, .search, .settings]
+        [.home, .liveTv, .settings]
+    }
+
+    /// Tab shown underneath the Search overlay, restored when leaving Search.
+    var tabBehindSearch: NuvioAppTab = .home
+
+    /// Selection the TabView itself displays; Search is presented as an overlay instead.
+    var displayedTab: NuvioAppTab {
+        selectedTab == .search ? tabBehindSearch : selectedTab
     }
 
     var usesGlassTabBarOverlay: Bool {
@@ -1196,6 +1211,9 @@ final class AppNavigationCoordinator: ObservableObject {
     func activateTab(named tabName: String) {
         guard let parsed = NuvioAppTab.from(kotlinName: tabName) else { return }
         let tab: NuvioAppTab = parsed == .library ? .settings : parsed
+        if tab == .search && selectedTab != .search && selectedTab != .library {
+            tabBehindSearch = selectedTab
+        }
         if tab == .home || isAppReady {
             selectedTab = tab
         }
@@ -2044,7 +2062,7 @@ struct NativeNavContentView: View {
 
     private var tabSelection: Binding<NuvioAppTab> {
         Binding(
-            get: { appCoordinator.selectedTab },
+            get: { appCoordinator.displayedTab },
             set: { newTab in
                 if newTab == .settings &&
                     appCoordinator.profileTabInteraction.suppressesProfileSelection {
@@ -2192,6 +2210,23 @@ struct NativeNavContentView: View {
                         nativeTabs
                     } else {
                         legacyTabs
+                    }
+                    if appCoordinator.selectedTab == .search {
+                        TabContentView(
+                            tab: .search,
+                            usesNativeTabBar: usesNativeTabBar,
+                            usesTabletFloatingTabBar: usesTabletFloatingTabBar,
+                            coordinator: appCoordinator.searchCoordinator,
+                            appCoordinator: appCoordinator
+                        )
+                        // Keep the native/glass tab bar tappable while Search is at its root.
+                        .padding(
+                            .bottom,
+                            usesNativeTabBar && appCoordinator.isSelectedTabAtRoot ? 84 : 0
+                        )
+                        .ignoresSafeArea(.container, edges: usesNativeTabBar ? [] : .bottom)
+                        .transition(.opacity)
+                        .zIndex(0.5)
                     }
                 } else {
                     Color(uiColor: nuvioBackgroundColor)

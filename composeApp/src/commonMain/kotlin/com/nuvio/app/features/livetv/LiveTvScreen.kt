@@ -159,6 +159,7 @@ fun LiveTvScreen(
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
     onChannelClick: (LiveTvChannel) -> Unit,
     onVodClick: (LiveTvVodPlayback) -> Unit = {},
+    onGlobalSearchClick: (() -> Unit)? = null,
 ) {
     val uiState by remember {
         LiveTvRepository.ensureChannelsLoaded()
@@ -502,6 +503,13 @@ fun LiveTvScreen(
                         title = stringResource(Res.string.live_tv_title),
                         includeStatusBarPadding = false,
                         actions = {
+                            if (onGlobalSearchClick != null) {
+                                NuvioIconActionButton(
+                                    icon = Icons.Rounded.Search,
+                                    contentDescription = "Search",
+                                    onClick = onGlobalSearchClick,
+                                )
+                            }
                             if (searchAvailable) {
                                 NuvioIconActionButton(
                                     icon = if (isSearchVisible) Icons.Rounded.Close else Icons.Rounded.Search,

@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material3.Icon
@@ -99,9 +101,12 @@ internal fun MetaPreview.matchesNetflixFilter(
 internal fun NetflixHomeTopBar(
     activeFilter: NetflixHomeFilter,
     selectedCategory: String?,
+    profileName: String?,
     onFilterSelected: (NetflixHomeFilter) -> Unit,
     onClearFilters: () -> Unit,
     onLiveTvClick: (() -> Unit)?,
+    onDownloadsClick: (() -> Unit)?,
+    onSearchClick: (() -> Unit)?,
     onCategoriesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -111,18 +116,9 @@ internal fun NetflixHomeTopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF22080B),
-                        NetflixTokens.Black.copy(alpha = 0.85f),
-                        Color.Transparent,
-                    ),
-                ),
-            )
             .padding(top = topInset + 6.dp, bottom = 8.dp),
     ) {
-        // Brand row
+        // Netflix iOS header row: bold "For <Profile>" on the left, Downloads + Search on the right
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -135,36 +131,30 @@ internal fun NetflixHomeTopBar(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "NUVIO",
-                    color = NetflixTokens.Red,
+                    text = netflixForProfileTitle(profileName),
+                    color = NetflixTokens.TextPrimary,
                     fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.8.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (onLiveTvClick != null) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(NetflixTokens.Red.copy(alpha = 0.18f))
-                        .border(1.dp, NetflixTokens.Red.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
-                        .clickable(onClick = onLiveTvClick)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(NetflixTokens.Red),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (onDownloadsClick != null) {
+                    NetflixHeaderIconButton(
+                        icon = Icons.Rounded.Download,
+                        contentDescription = "Downloads",
+                        onClick = onDownloadsClick,
                     )
-                    Text(
-                        text = "LIVE",
-                        color = NetflixTokens.TextPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
+                }
+                if (onSearchClick != null) {
+                    NetflixHeaderIconButton(
+                        icon = Icons.Rounded.Search,
+                        contentDescription = "Search",
+                        onClick = onSearchClick,
                     )
                 }
             }
@@ -474,5 +464,37 @@ internal fun NetflixTop10RowSection(
                 }
             }
         }
+    }
+}
+
+/** Netflix-style "For <Profile>" header title; falls back to "For You" for blank/default names. */
+internal fun netflixForProfileTitle(profileName: String?): String {
+    val name = profileName?.trim().orEmpty()
+    val isDefault = name.isBlank() ||
+        name.equals("Profile", ignoreCase = true) ||
+        name.equals("Default", ignoreCase = true) ||
+        Regex("^Profile \\d+$", RegexOption.IGNORE_CASE).matches(name)
+    return if (isDefault) "For You" else "For $name"
+}
+
+@Composable
+internal fun NetflixHeaderIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = NetflixTokens.TextPrimary,
+            modifier = Modifier.size(26.dp),
+        )
     }
 }

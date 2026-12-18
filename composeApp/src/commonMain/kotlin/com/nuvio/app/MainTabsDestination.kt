@@ -272,14 +272,6 @@ internal fun mainFloatingNavigationItems(
     )
     add(
         FloatingNavigationItem(
-            selected = highlightedTab == AppScreenTab.Search,
-            onClick = { onTabSelected(AppScreenTab.Search) },
-            drawable = Res.drawable.sidebar_search,
-            label = stringResource(Res.string.compose_nav_search),
-        ),
-    )
-    add(
-        FloatingNavigationItem(
             selected = highlightedTab == AppScreenTab.Settings || highlightedTab == AppScreenTab.Library,
             onClick = { onTabSelected(AppScreenTab.Settings) },
             label = "My Nuvio",
@@ -319,12 +311,6 @@ internal fun MainClassicNavigationBar(
             onClick = { onTabSelected(AppScreenTab.LiveTv) },
             icon = Icons.Filled.Tv,
             contentDescription = stringResource(Res.string.compose_nav_live_tv),
-        )
-        NavItem(
-            selected = highlightedTab == AppScreenTab.Search,
-            onClick = { onTabSelected(AppScreenTab.Search) },
-            icon = Res.drawable.sidebar_search,
-            contentDescription = stringResource(Res.string.compose_nav_search),
         )
         NavItem(
             selected = highlightedTab == AppScreenTab.Settings || highlightedTab == AppScreenTab.Library,

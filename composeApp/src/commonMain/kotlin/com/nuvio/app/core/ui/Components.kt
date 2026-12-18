@@ -114,12 +114,13 @@ fun NuvioScreen(
     listState: LazyListState = rememberLazyListState(),
     autoHidesNativeTabBar: Boolean = false,
     onReorder: ((fromKey: Any, toKey: Any) -> Boolean)? = null,
+    transparentBackground: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     NativeTabBarScrollEffect(listState = listState, enabled = autoHidesNativeTabBar)
     val tokens = MaterialTheme.nuvio
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val screenBackground = if (LocalDynamicArtworkBackgroundActive.current) {
+    val screenBackground = if (transparentBackground || LocalDynamicArtworkBackgroundActive.current) {
         Color.Transparent
     } else {
         tokens.colors.background
