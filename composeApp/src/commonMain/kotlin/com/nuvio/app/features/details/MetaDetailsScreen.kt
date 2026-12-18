@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import com.nuvio.app.core.ui.NetflixTokens
+import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.isIos
 import com.nuvio.app.features.tracking.providerId
@@ -455,7 +456,7 @@ fun MetaDetailsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(Color.Black),
     ) {
         Box(
             modifier = Modifier
@@ -467,7 +468,7 @@ fun MetaDetailsScreen(
                         Modifier
                     },
                 )
-                .background(MaterialTheme.colorScheme.background),
+                .background(Color.Black),
         ) {
             when {
             displayedMeta == null && uiState.isLoading -> {
@@ -1156,7 +1157,13 @@ fun MetaDetailsScreen(
                     val contentHorizontalPadding = if (isTablet) 32.dp else 18.dp
                     val contentMaxWidth = detailTabletContentMaxWidth(maxWidth, isTablet)
                     val backdropUrl = meta.background ?: meta.poster
-                    val backgroundMode = metaScreenSettingsUiState.backgroundMode
+                    // Netflix iOS detail page: pure #000000 behind the content on phones, no
+                    // cinematic / dominant-color ambient tint.
+                    val backgroundMode = if (useTabletLayout) {
+                        metaScreenSettingsUiState.backgroundMode
+                    } else {
+                        MetaScreenBackgroundMode.Normal
+                    }
                     val cinematicBackground = backgroundMode == MetaScreenBackgroundMode.Cinematic &&
                         !backdropUrl.isNullOrBlank()
                     val cinematicBackdrop = rememberArtworkBackdrop(
@@ -2121,7 +2128,10 @@ private fun DetailHeaderOverlay(
                 .padding(LocalVerticalBarPadding.current)
                 .padding(
                     start = 12.dp,
-                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
+                    top = maxOf(
+                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                        platformPhysicalTopInset(),
+                    ) + 8.dp,
                 )
                 .zIndex(2f),
             containerColor = Color.Transparent,
@@ -2385,6 +2395,152 @@ private fun LazyListScope.configuredMetaSectionItems(
         return emitted > 0
     }
 
+    if (!isTablet) {
+        // Netflix iOS phone order: Play / Download, synopsis + credits, My List / Watched /
+        // External icon row, then Production, Cast, Episodes / More Like This.
+        val phoneActions = enabledItems.firstOrNull { it.key == MetaScreenSectionKey.ACTIONS }
+        val phoneOverview = enabledItems.firstOrNull { it.key == MetaScreenSectionKey.OVERVIEW }
+        val phoneRest = enabledItems.filter {
+            it.key != MetaScreenSectionKey.ACTIONS && it.key != MetaScreenSectionKey.OVERVIEW
+        }
+        fun addPhoneSection(section: MetaScreenSectionItem, suffix: String = "") {
+            if (section.key == MetaScreenSectionKey.EPISODES && sectionHasContent(section.key) && addLazyEpisodeItems()) return
+            if (!sectionHasContent(section.key)) return
+            if (suffix == "-icons") {
+                emittedItemCount += 1
+                item(key = "detail-section-ACTIONS-icons") {
+                    DetailSectionContainer(
+                        horizontalPadding = contentHorizontalPadding,
+                        contentMaxWidth = contentMaxWidth,
+                    ) {
+                        DetailActions(
+                            playLabel = playButtonLabel,
+                            playEnabled = isPrimaryPlayEnabled,
+                            isSaved = isSaved,
+                            isWatched = isWatched,
+                            isTablet = isTablet,
+                            shuffleEnabled = shuffleEnabled,
+                            onPlayClick = onPrimaryPlayClick,
+                            onDownloadClick = onDownloadClick,
+                            onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
+                            onShuffleClick = onShuffleClick,
+                            onWatchedClick = onWatchedClick,
+                            onSaveClick = onSaveClick,
+                            onSaveLongClick = onSaveLongClick,
+                            onPlayFromStartClick = onPlayFromStartClick,
+                            onPlayExternallyClick = onPlayExternallyClick,
+                            iconActionRow = true,
+                            userRating = userRating,
+                            onRateClick = onRateClick,
+                            showPrimaryButtons = false,
+                            showIconActions = true,
+                            shortIconLabels = true,
+                        )
+                    }
+                }
+                return
+            }
+            addSectionItem(
+                key = "detail-section-" + section.key.name + suffix,
+                sectionItems = listOf(section),
+                forceTabLayout = false,
+            )
+        }
+        if (phoneActions != null) addPhoneSection(phoneActions)
+        if (phoneOverview != null) addPhoneSection(phoneOverview)
+        if (phoneActions != null && settings.iconActionRow) addPhoneSection(phoneActions, suffix = "-icons")
+
+        val phoneTabKeys = setOf(
+            MetaScreenSectionKey.EPISODES,
+            MetaScreenSectionKey.MORE_LIKE_THIS,
+            MetaScreenSectionKey.TRAILERS,
+        )
+        val phoneTabMembers = phoneRest.filter { it.key in phoneTabKeys && sectionHasContent(it.key) }
+        var renderedPhoneTabs = false
+        phoneRest.forEach { section ->
+            if (section.key in phoneTabKeys && phoneTabMembers.size >= 2) {
+                if (!renderedPhoneTabs) {
+                    renderedPhoneTabs = true
+                    emittedItemCount += 1
+                    item(key = "detail-section-netflix-tabs") {
+                        DetailSectionContainer(
+                            horizontalPadding = contentHorizontalPadding,
+                            contentMaxWidth = contentMaxWidth,
+                        ) {
+                            ConfiguredMetaSections(
+                                settings = settings.copy(
+                                    items = phoneTabMembers,
+                                    tabLayout = true,
+                                ),
+                                isMdbListActive = isMdbListActive,
+                                ratingOrder = ratingOrder,
+                                meta = meta,
+                                episodeDownloadFor = episodeDownloadFor,
+                                isTablet = isTablet,
+                                horizontalScrollPadding = contentHorizontalPadding,
+                                playButtonLabel = playButtonLabel,
+                                isPrimaryPlayEnabled = isPrimaryPlayEnabled,
+                                isSaved = isSaved,
+                                isWatched = isWatched,
+                                onPrimaryPlayClick = onPrimaryPlayClick,
+                                onDownloadClick = onDownloadClick,
+                                onPlayFromStartClick = onPlayFromStartClick,
+                                onPlayExternallyClick = onPlayExternallyClick,
+                                onShuffleClick = onShuffleClick,
+                                shuffleEnabled = shuffleEnabled,
+                                onPrimaryPlayLongClick = onPrimaryPlayLongClick,
+                                onSaveClick = onSaveClick,
+                                onSaveLongClick = onSaveLongClick,
+                                onWatchedClick = onWatchedClick,
+                                userRating = userRating,
+                                onRateClick = onRateClick,
+                                showManualPlayOption = showManualPlayOption,
+                                preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
+                                preferredEpisodeNumber = preferredEpisodeNumber,
+                                hasProductionSection = hasProductionSection,
+                                hasTrailersSection = hasTrailersSection,
+                                hasEpisodes = hasEpisodes,
+                                hasAdditionalInfoSection = hasAdditionalInfoSection,
+                                hasCollectionSection = hasCollectionSection,
+                                hasMoreLikeThisSection = hasMoreLikeThisSection,
+                                shouldShowComments = shouldShowComments,
+                                comments = comments,
+                                isCommentsLoading = isCommentsLoading,
+                                isCommentsLoadingMore = isCommentsLoadingMore,
+                                commentsCurrentPage = commentsCurrentPage,
+                                commentsPageCount = commentsPageCount,
+                                commentsError = commentsError,
+                                onRetryComments = onRetryComments,
+                                onLoadMoreComments = onLoadMoreComments,
+                                onCommentClick = onCommentClick,
+                                onTrailerClick = onTrailerClick,
+                                progressByVideoId = progressByVideoId,
+                                watchedKeys = watchedKeys,
+                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                                rewatchedEpisodes = rewatchedEpisodes,
+                                onEpisodeClick = onEpisodeClick,
+                                onEpisodeLongPress = onEpisodeLongPress,
+                                onSeasonLongPress = onSeasonLongPress,
+                                onOpenMeta = onOpenMeta,
+                                onOpenMoreLikeThis = onOpenMoreLikeThis,
+                                onCastClick = onCastClick,
+                                onCompanyClick = onCompanyClick,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                selectedSeason = selectedSeason,
+                                onSeasonSelected = onSeasonSelected,
+                            )
+                        }
+                    }
+                }
+            } else {
+                addPhoneSection(section)
+            }
+        }
+        return
+    }
+
     if (!settings.tabLayout) {
         enabledItems
             .filter { sectionHasContent(it.key) }
@@ -2587,6 +2743,9 @@ private fun ConfiguredMetaSections(
                     iconActionRow = settings.iconActionRow,
                     userRating = userRating,
                     onRateClick = onRateClick,
+                    // Phone: the icon row is rendered separately below the synopsis (Netflix order).
+                    showIconActions = isTablet || !settings.iconActionRow,
+                    shortIconLabels = !isTablet,
                 )
             }
             MetaScreenSectionKey.OVERVIEW -> {

@@ -111,6 +111,8 @@ fun DetailActionButtons(
     iconActions: List<DetailSecondaryAction> = emptyList(),
     userRating: Int? = null,
     onRateClick: (() -> Unit)? = null,
+    showPrimaryButtons: Boolean = true,
+    showIconActions: Boolean = true,
 ) {
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
     val buttonHeight = if (isTablet) 52.dp else 46.dp
@@ -132,6 +134,7 @@ fun DetailActionButtons(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (iconActionRow) {
+            if (showPrimaryButtons) {
             PlayButton(
                 playLabel = playLabel,
                 playEnabled = playEnabled,
@@ -149,7 +152,7 @@ fun DetailActionButtons(
                         .fillMaxWidth()
                         .height(buttonHeight),
                     shape = playShape,
-                    color = NetflixTokens.ButtonDark,
+                    color = if (isTablet) NetflixTokens.ButtonDark else Color(0xFF2A2A2A),
                     contentColor = NetflixTokens.TextPrimary,
                 ) {
                     Row(
@@ -176,7 +179,8 @@ fun DetailActionButtons(
                     }
                 }
             }
-            if (iconActions.isNotEmpty()) {
+            }
+            if (showIconActions && iconActions.isNotEmpty()) {
                 DetailIconActionRow(
                     actions = iconActions,
                     preferredSize = iconButtonSize,
@@ -409,6 +413,9 @@ fun DetailActions(
     iconActionRow: Boolean = false,
     userRating: Int? = null,
     onRateClick: (() -> Unit)? = null,
+    showPrimaryButtons: Boolean = true,
+    showIconActions: Boolean = true,
+    shortIconLabels: Boolean = false,
 ) {
     val actionSet = detailActionSet(
         isSaved = isSaved,
@@ -421,6 +428,7 @@ fun DetailActions(
         onDownloadClick = onDownloadClick,
         onPlayFromStartClick = onPlayFromStartClick,
         onPlayExternallyClick = onPlayExternallyClick,
+        shortIconLabels = shortIconLabels,
     )
     val shuffleAction = actionSet.shuffle
     val watchedAction = actionSet.watched
@@ -443,6 +451,8 @@ fun DetailActions(
         onPlayLongClick = onPlayLongClick,
         userRating = userRating,
         onRateClick = onRateClick,
+        showPrimaryButtons = showPrimaryButtons,
+        showIconActions = showIconActions,
     )
 }
 
@@ -465,6 +475,7 @@ private fun detailActionSet(
     onDownloadClick: (() -> Unit)?,
     onPlayFromStartClick: (() -> Unit)?,
     onPlayExternallyClick: (() -> Unit)?,
+    shortIconLabels: Boolean = false,
 ): DetailActionSet {
     val shuffleAction = onShuffleClick?.let { onClick ->
         DetailSecondaryAction(
@@ -475,13 +486,21 @@ private fun detailActionSet(
         )
     }
     val watchedAction = DetailSecondaryAction(
-        label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
+        label = if (shortIconLabels) {
+            "Watched"
+        } else {
+            stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched)
+        },
         icon = if (isWatched) Icons.Default.Visibility else Icons.Default.VisibilityOff,
         isActive = isWatched,
         onClick = onWatchedClick,
     )
     val saveAction = DetailSecondaryAction(
-        label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
+        label = if (shortIconLabels) {
+            "My List"
+        } else {
+            stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library)
+        },
         icon = Icons.Default.Add,
         drawable = Res.drawable.sidebar_library.takeIf { isSaved },
         isActive = isSaved,
@@ -501,7 +520,7 @@ private fun detailActionSet(
         onPlayExternallyClick?.let { playExternally ->
             add(
                 DetailSecondaryAction(
-                    label = externalLabel,
+                    label = if (shortIconLabels) "External" else externalLabel,
                     icon = Icons.AutoMirrored.Rounded.OpenInNew,
                     onClick = playExternally,
                 ),

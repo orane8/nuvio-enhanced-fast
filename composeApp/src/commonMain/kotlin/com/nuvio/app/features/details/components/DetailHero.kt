@@ -65,6 +65,7 @@ import com.nuvio.app.core.ui.heroStretchZoom
 import com.nuvio.app.core.ui.platformNativeBarButtonAnchor
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.player.MiniPlayerController
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -97,7 +98,10 @@ fun DetailHero(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
     ) {
-        val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet)
+        val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val physicalTopInset = platformPhysicalTopInset()
+        val heroTopInset = if (physicalTopInset > statusBarInset) physicalTopInset else statusBarInset
+        val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet, heroTopInset)
         val trailerAlpha by animateFloatAsState(
             targetValue = if (heroTrailerReady) 1f else 0f,
             animationSpec = tween(durationMillis = 300),
@@ -114,7 +118,11 @@ fun DetailHero(
         }
         val heroChromeEndPadding = nativeBarAnchor?.let { it.trailingCenterX - muteIconSize / 2 }
             ?: (12.dp + (40.dp - muteIconSize) / 2)
-        val bottomGradientColor = heroGradientColor ?: MaterialTheme.colorScheme.background
+        val bottomGradientColor = if (isTablet) {
+            heroGradientColor ?: MaterialTheme.colorScheme.background
+        } else {
+            Color.Black
+        }
         var logoLoadError by remember(meta.id, meta.logo) {
             mutableStateOf(false)
         }
@@ -322,7 +330,7 @@ fun DetailHero(
                                 )
                             }
                         }
-                        meta.runtime?.takeIf { it.isNotBlank() }?.let { runtime ->
+                        formatRuntimeForDisplay(meta.runtime)?.takeIf { it.isNotBlank() }?.let { runtime ->
                             Text(
                                 text = runtime,
                                 color = NetflixTokens.TextSecondary,
@@ -343,6 +351,32 @@ fun DetailHero(
                                 fontWeight = FontWeight.Bold,
                             )
                         }
+                        meta.imdbRating?.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { imdb ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(Color(0xFFF5C518))
+                                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                                ) {
+                                    Text(
+                                        text = "IMDb",
+                                        color = Color.Black,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                    )
+                                }
+                                Text(
+                                    text = formatOneDecimal(imdb),
+                                    color = NetflixTokens.TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
                     }
 
                     if (meta.genres.isNotEmpty()) {
@@ -360,9 +394,11 @@ fun DetailHero(
     }
 }
 
-private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
+// Phone hero: Netflix iOS proportions, a ~16:9 (280dp) artwork area BELOW the status bar /
+// Dynamic Island, so the title logo sits lower over the bottom fade instead of crowding the top.
+private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean, topInset: Dp = 0.dp): Dp =
     if (!isTablet) {
-        (maxWidth * (9f / 16f)).coerceIn(220.dp, 290.dp)
+        topInset + (maxWidth * (9f / 16f)).coerceIn(280.dp, 320.dp)
     } else {
         (maxWidth * 0.42f).coerceIn(300.dp, 420.dp)
     }

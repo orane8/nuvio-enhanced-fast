@@ -84,61 +84,8 @@ fun DetailMetaInfo(
             .animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val releaseLine = formatMetaReleaseLineForDetails(meta)
-        val runtimeText = formatRuntimeForDisplay(meta.runtime)
-        val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
-        val validImdbRating = meta.imdbRating
-            ?.takeIf { showOverallRatings && !isMdbListActive }
-            ?.toDoubleOrNull()
-            ?.takeIf { it > 0.0 }
-            ?.let(::formatOneDecimal)
-        val hasMetaRow = releaseLine != null ||
-            runtimeText != null ||
-            ageBadge != null ||
-            validImdbRating != null
-        if (hasMetaRow) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                releaseLine?.let { line ->
-                    Text(
-                        text = line,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                runtimeText?.let { rt ->
-                    Text(
-                        text = rt,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                ageBadge?.let { badge ->
-                    DetailHeroMetaBadge(text = badge)
-                }
-                if (validImdbRating != null) {
-                    val imdbTextStyle = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.sp,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ImdbRatingSourceLabel(storeTextStyle = imdbTextStyle)
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = validImdbRating,
-                            style = imdbTextStyle,
-                            color = ImdbYellow,
-                        )
-                    }
-                }
-            }
-        }
+        // Netflix iOS: the single metadata row (year, rating, runtime, IMDb) lives in the hero
+        // above Play, so the duplicate row that used to sit below the actions is removed.
 
         AnimatedVisibility(
             visible = isMdbListActive && meta.externalRatings.isNotEmpty(),
@@ -152,6 +99,14 @@ fun DetailMetaInfo(
             )
         }
 
+        // Synopsis first, then compact Director / Writer credits (Netflix iOS order).
+        if (!meta.description.isNullOrBlank()) {
+            ExpandableDescription(
+                text = meta.description,
+                collapsedMaxLines = 3,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+            )
+        }
         if (meta.director.isNotEmpty()) {
             MetaLabelValueRow(
                 label = stringResource(Res.string.details_director),
@@ -166,13 +121,6 @@ fun DetailMetaInfo(
             )
         }
 
-        if (!meta.description.isNullOrBlank()) {
-            ExpandableDescription(
-                text = meta.description,
-                collapsedMaxLines = 3,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-            )
-        }
     }
 }
 
