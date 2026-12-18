@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import androidx.compose.foundation.border
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -58,6 +60,8 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.nuvio.app.core.ui.backdropControlColor
+import com.nuvio.app.core.ui.NetflixTokens
+import androidx.compose.ui.graphics.Color
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_tab_all
 import nuvio.composeapp.generated.resources.streams_pin_source
@@ -257,24 +261,10 @@ private fun FilterChip(
         animationSpec = tween(durationMillis = 140),
         label = "filter_chip_scale",
     )
-    val containerColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-        },
-        animationSpec = tween(durationMillis = 180),
-        label = "filter_chip_container",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = tween(durationMillis = 180),
-        label = "filter_chip_content",
-    )
+    // Netflix Stream Picker pills: white active pill with black text, dark #1F1F1F inactive
+    // pills with a #333333 hairline and white text (no accent color).
+    val containerColor = if (isSelected) NetflixTokens.TextPrimary else Color(0xFF1F1F1F)
+    val contentColor = if (isSelected) NetflixTokens.Black else NetflixTokens.TextPrimary
     Box(
         modifier = Modifier
             .graphicsLayer {
@@ -282,14 +272,10 @@ private fun FilterChip(
                 scaleY = scale
             }
             .height(36.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .ambientLiquidGlass(
-                shape = RoundedCornerShape(16.dp),
-                tint = if (isSelected) containerColor else StreamGlassTint,
-                fallback = containerColor,
-                blurRadius = 14.dp,
-                refractionHeight = 8.dp,
-                staticFromBackdrop = true,
+            .clip(RoundedCornerShape(18.dp))
+            .background(containerColor)
+            .then(
+                if (isSelected) Modifier else Modifier.border(1.dp, Color(0xFF333333), RoundedCornerShape(18.dp)),
             )
             .combinedClickable(
                 interactionSource = interactionSource,

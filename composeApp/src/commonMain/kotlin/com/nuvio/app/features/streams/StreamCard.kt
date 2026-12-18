@@ -91,29 +91,8 @@ internal fun StreamCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .shadow(
-                elevation = 2.dp,
-                shape = cardShape,
-                ambientColor = Color.Black.copy(alpha = 0.04f),
-                spotColor = Color.Black.copy(alpha = 0.04f),
-            )
             .clip(cardShape)
-            .ambientLiquidGlass(
-                shape = cardShape,
-                tint = if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        .compositeOver(Color.Black.copy(alpha = StreamGlassTintAlpha))
-                } else {
-                    StreamGlassTint
-                },
-                fallback = if (isCurrent) {
-                    NetflixTokens.Red.copy(alpha = 0.16f).compositeOver(NetflixTokens.StreamCard)
-                } else {
-                    NetflixTokens.StreamCard
-                },
-                blurRadius = 18.dp,
-                staticFromBackdrop = true,
-            )
+            .background(if (isCurrent) Color(0xFF242424) else Color(0xFF181818))
             .then(
                 if (isCurrent || outlined) {
                     Modifier.border(
@@ -124,7 +103,7 @@ internal fun StreamCard(
                 } else {
                     Modifier.border(
                         width = 1.dp,
-                        color = Color.White.copy(alpha = 0.09f),
+                        color = Color(0xFF2A2A2A),
                         shape = cardShape,
                     )
                 },
@@ -173,6 +152,8 @@ internal fun StreamCard(
                 }
             }
 
+            NetflixStreamQualityBadges(stream = stream)
+
             val subtitle = stream.streamSubtitle
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
@@ -183,7 +164,7 @@ internal fun StreamCard(
                         lineHeight = 18.sp,
                         shadow = streamGlassTextShadow(),
                     ),
-                    color = Color.White,
+                    color = NetflixTokens.TextSecondary,
                 )
             }
 
@@ -223,6 +204,58 @@ internal fun StreamCard(
                 )
             }
         }
+    }
+}
+
+/** Netflix-style quality / source badge pills parsed from the stream's existing title fields. */
+@Composable
+private fun NetflixStreamQualityBadges(stream: StreamItem) {
+    val info = remember(stream) { SmartStreamQuality.read(stream) }
+    val labels = buildList {
+        info.resolution?.let { add(it.label) }
+        info.hdr?.let { add(if (it == SmartHdr.DOLBY_VISION) "DV" else it.label) }
+        if (SmartAudio.ATMOS in info.audio) add("Atmos")
+        info.source?.let { add(it.label) }
+        info.codec?.takeIf { it != SmartCodec.OTHER }?.let { add(it.label) }
+        info.sizeBytes?.let { add(formatSmartSize(it)) }
+        if (info.instant == SmartInstant.YES) add("Instant")
+    }
+    Spacer(modifier = Modifier.height(6.dp))
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (labels.isEmpty()) {
+            NetflixQualityPill(text = "HD", emphasized = false)
+        }
+        labels.forEachIndexed { index, label ->
+            NetflixQualityPill(text = label, emphasized = index == 0 && info.resolution != null)
+        }
+        NetflixQualityPill(text = stream.addonName, emphasized = false)
+    }
+}
+
+@Composable
+private fun NetflixQualityPill(text: String, emphasized: Boolean) {
+    if (text.isBlank()) return
+    val shape = RoundedCornerShape(4.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (emphasized) NetflixTokens.Red else Color(0xFF2A2A2A))
+            .border(1.dp, if (emphasized) NetflixTokens.Red else Color(0xFF3A3A3A), shape)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = text,
+            color = if (emphasized) NetflixTokens.TextPrimary else Color(0xFFE5E5E5),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.3.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

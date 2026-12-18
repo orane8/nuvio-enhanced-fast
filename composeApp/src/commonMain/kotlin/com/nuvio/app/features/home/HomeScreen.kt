@@ -1418,7 +1418,7 @@ fun HomeScreen(
                                 val collection = collectionsMap[settingsItem.key]
                                 // Netflix Home has no landscape hub/banner rows; collection folders
                                 // (Discover, Streaming Services, Genres) live in the Categories modal.
-                                if (false && collection != null) {
+                                if (collection != null && false) {
                                     item(key = keyedSettingsItem.lazyKey, contentType = HOME_COLLECTION_ROW_CONTENT_TYPE) {
                                         HomeCollectionRowSection(
                                             collection = collection,

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.NetflixTokens
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -142,15 +144,8 @@ internal fun SmartStreamControls(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 60.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .ambientLiquidGlass(
-                        shape = RoundedCornerShape(16.dp),
-                        tint = colors.accent,
-                        fallback = colors.accent,
-                        blurRadius = 14.dp,
-                        refractionHeight = 8.dp,
-                        staticFromBackdrop = true,
-                    )
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(NetflixTokens.TextPrimary)
                     .combinedClickable(
                         onClick = { onPlay(best.stream) },
                         onLongClick = { showBest = true },
@@ -163,23 +158,28 @@ internal fun SmartStreamControls(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(colors.onAccent.copy(alpha = 0.14f)),
+                        .background(Color.Transparent),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = colors.onAccent)
+                    Icon(
+                        Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = NetflixTokens.Black,
+                        modifier = Modifier.size(32.dp),
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(Res.string.smart_streams_play_best),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onAccent,
+                        color = NetflixTokens.Black,
                         maxLines = 1,
                     )
                     val summary = best.info.summary(stringResource(Res.string.smart_streams_instant)).ifBlank { best.stream.addonName }
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.labelMedium,
-                        color = colors.onAccent.copy(alpha = 0.75f),
+                        color = Color(0xFF4D4D4D),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -213,14 +213,14 @@ internal fun SmartStreamControls(
                             modifier = Modifier
                                 .heightIn(min = 20.dp)
                                 .clip(CircleShape)
-                                .background(colors.accent)
+                                .background(NetflixTokens.TextPrimary)
                                 .padding(horizontal = 7.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = filters.activeCount.toString(),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.onAccent,
+                                color = NetflixTokens.Black,
                             )
                         }
                     }
@@ -257,7 +257,7 @@ internal fun SmartStreamControls(
                                     refractionHeight = 8.dp,
                                     staticFromBackdrop = true,
                                 )
-                                .border(1.dp, colors.accent.copy(alpha = 0.55f), CircleShape)
+                                .border(1.dp, Color(0xFF4D4D4D), CircleShape)
                                 .clickable(onClick = chip.remove)
                                 .padding(start = 12.dp, end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -329,20 +329,13 @@ private fun SmartBarButton(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.nuvio.colors
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
             .height(44.dp)
             .clip(shape)
-            .ambientLiquidGlass(
-                shape = shape,
-                tint = StreamGlassTint,
-                fallback = backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                blurRadius = 14.dp,
-                refractionHeight = 8.dp,
-                staticFromBackdrop = true,
-            )
-            .then(if (highlighted) Modifier.border(1.dp, colors.accent.copy(alpha = 0.55f), shape) else Modifier)
+            .background(Color(0xFF1F1F1F))
+            .border(1.dp, if (highlighted) Color(0xFFB3B3B3) else Color(0xFF333333), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

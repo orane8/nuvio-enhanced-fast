@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.NetflixTokens
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -83,7 +85,8 @@ internal fun TabletStreamsLayout(
     modifier: Modifier = Modifier,
     backgroundMode: StreamBackgroundMode = StreamBackgroundMode.Cinematic,
 ) {
-    val cinematic = backgroundMode == StreamBackgroundMode.Cinematic
+    // Netflix Stream Picker: always the pure black surface (no blurred artwork backdrop).
+    val cinematic = false && backgroundMode == StreamBackgroundMode.Cinematic
     val streamsPanelBackdrop = rememberNuvioBackdrop()
     val tabletBackdrop = remember(background, poster) {
         background ?: poster
@@ -131,7 +134,7 @@ internal fun TabletStreamsLayout(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
+                        .background(NetflixTokens.Black),
                 )
             }
 

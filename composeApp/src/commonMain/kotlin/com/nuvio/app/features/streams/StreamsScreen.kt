@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import com.nuvio.app.core.ui.NetflixTokens
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -313,7 +314,7 @@ fun StreamsScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(NetflixTokens.Black),
     ) {
         val isTabletLayout = maxWidth >= 768.dp
 
@@ -462,20 +463,23 @@ private fun MobileStreamsLayout(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cinematic = backgroundMode == StreamBackgroundMode.Cinematic && heroArtwork != null
-    val streamsGlassBackdrop = rememberNuvioBackdrop()
-    Box(modifier = modifier.fillMaxSize()) {
-        if (cinematic) {
-            ArtworkBackdrop(
-                image = rememberArtworkBackdrop(heroArtwork),
-                modifier = Modifier.nuvioBackdropSource(streamsGlassBackdrop),
-                scrim = SolidColor(Color.Black.copy(alpha = if (isEpisode) 0.48f else 0.36f)),
-            )
-        }
-
-        CompositionLocalProvider(
-            LocalLiquidGlassBackdrop provides if (cinematic) streamsGlassBackdrop else null,
-        ) {
+    // Netflix Stream Picker: pure black surface with a subtle dark top vignette behind the
+    // logo. The blurred cinematic artwork backdrop is intentionally not drawn (never muddy brown),
+    // and no glass backdrop is provided so controls render as crisp solid dark surfaces.
+    Box(modifier = modifier.fillMaxSize().background(NetflixTokens.Black)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(320.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color(0xFF1A1A1A),
+                        0.55f to Color(0xFF0A0A0A),
+                        1.0f to Color.Transparent,
+                    ),
+                ),
+        )
+        run {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (isEpisode && seasonNumber != null && episodeNumber != null) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -755,7 +759,7 @@ private fun EpisodeHeroBlock(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
             ),
-            color = MaterialTheme.colorScheme.primary,
+            color = NetflixTokens.Red,
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
@@ -1175,7 +1179,7 @@ private fun StreamSectionHeader(
                 Icon(
                     imageVector = Icons.Rounded.PushPin,
                     contentDescription = stringResource(Res.string.streams_pinned_source),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = NetflixTokens.Red,
                     modifier = Modifier.size(14.dp),
                 )
             }
@@ -1193,7 +1197,7 @@ private fun StreamSectionHeader(
                 text = fetchingText,
                 modifier = Modifier.shimmer(),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
-                color = MaterialTheme.colorScheme.primary,
+                color = NetflixTokens.Red,
             )
         }
     }
@@ -1229,7 +1233,7 @@ private fun StreamSourceHeader(
             Icon(
                 imageVector = Icons.Rounded.PushPin,
                 contentDescription = stringResource(Res.string.streams_pinned_source),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = NetflixTokens.Red,
                 modifier = Modifier.size(12.dp),
             )
         }
@@ -1408,7 +1412,7 @@ private fun LoadingStateBlock(
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .shimmer(),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
-            color = MaterialTheme.colorScheme.primary,
+            color = NetflixTokens.Red,
         )
         repeat(4) {
             StreamCardSkeleton()
@@ -1492,7 +1496,7 @@ private fun FooterLoadingBlock(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
             ),
-            color = MaterialTheme.colorScheme.primary,
+            color = NetflixTokens.TextSecondary,
         )
     }
 }
