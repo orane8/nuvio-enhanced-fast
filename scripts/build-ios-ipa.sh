@@ -100,6 +100,26 @@ if [[ " ${widget_architectures} " != *" arm64 "* ]]; then
     exit 1
 fi
 
+# Fast build: strip local/debug symbols from the Release binaries so the app loads less data.
+if [[ "${configuration}" == "Release" && "${NUVIO_IOS_STRIP:-1}" != "0" ]]; then
+    binaries=("${app_path}/${executable}" "${widget_path}/${widget_executable}")
+    while IFS= read -r framework_binary; do
+        binaries+=("${framework_binary}")
+    done < <(/usr/bin/find "${app_path}/Frameworks" -type f -perm -u+x -print 2>/dev/null | while read -r f; do
+        if /usr/bin/file "${f}" | grep -q 'Mach-O'; then echo "${f}"; fi
+    done)
+    for binary in "${binaries[@]}"; do
+        [[ -f "${binary}" ]] || continue
+        before="$(stat -f %z "${binary}")"
+        if /usr/bin/xcrun strip -x "${binary}"; then
+            after="$(stat -f %z "${binary}")"
+            echo "Stripped ${binary#"${app_path}/"}: ${before} -> ${after} bytes"
+        else
+            echo "Warning: could not strip ${binary}" >&2
+        fi
+    done
+fi
+
 mkdir -p "${output_directory}"
 output_directory="$(cd "${output_directory}" && pwd -P)"
 package_root="$(mktemp -d "${TMPDIR:-/tmp}/nuvio-ios-ipa.XXXXXX")"

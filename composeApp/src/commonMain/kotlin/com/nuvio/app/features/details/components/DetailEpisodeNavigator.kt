@@ -106,6 +106,39 @@ internal class EpisodeNavigatorState {
     private var groupedSource: List<MetaVideo>? = null
     private var groupedCache: Map<Int, List<MetaVideo>> = emptyMap()
 
+    // Fast build: reuse the filtered/sorted episode list across list rebuilds while scrolling.
+    private var shownSource: List<MetaVideo>? = null
+    private var shownQuery: String? = null
+    private var shownSort: EpisodeSortOrder? = null
+    private var shownProgress: Any? = null
+    private var shownWatched: Any? = null
+    private var shownCache: List<MetaVideo> = emptyList()
+
+    fun shownEpisodes(
+        seasonEpisodes: List<MetaVideo>,
+        query: String,
+        sort: EpisodeSortOrder,
+        progress: Any?,
+        watched: Any?,
+        compute: () -> List<MetaVideo>,
+    ): List<MetaVideo> {
+        if (
+            shownSource !== seasonEpisodes ||
+            shownQuery != query ||
+            shownSort != sort ||
+            shownProgress !== progress ||
+            shownWatched !== watched
+        ) {
+            shownSource = seasonEpisodes
+            shownQuery = query
+            shownSort = sort
+            shownProgress = progress
+            shownWatched = watched
+            shownCache = compute()
+        }
+        return shownCache
+    }
+
     fun grouped(videos: List<MetaVideo>, group: () -> Map<Int, List<MetaVideo>>): Map<Int, List<MetaVideo>> {
         if (groupedSource !== videos) {
             groupedSource = videos
@@ -574,7 +607,9 @@ internal fun LazyListScope.detailEpisodeListItems(
         meta.isEpisodeWatchedForNavigator(episode, progressByVideoId, watchedKeys)
     }
     val query = navigator.query
-    val shown = seasonEpisodes.filteredAndSortedForNavigator(query, navigator.sort, isWatched)
+    val shown = navigator.shownEpisodes(seasonEpisodes, query, navigator.sort, progressByVideoId, watchedKeys) {
+        seasonEpisodes.filteredAndSortedForNavigator(query, navigator.sort, isWatched)
+    }
     var emitted = 0
 
     item(key = "detail-episodes-header") {

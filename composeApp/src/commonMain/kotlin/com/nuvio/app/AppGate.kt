@@ -168,9 +168,11 @@ internal fun AppGate(
 
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
-    var introHoldElapsed by rememberSaveable { mutableStateOf(false) }
-    val playLaunchIntro = remember { !introHoldElapsed }
+    // Fast build: iOS skips the animated cold-start splash and its hold entirely.
+    var introHoldElapsed by rememberSaveable { mutableStateOf(isIos) }
+    val playLaunchIntro = remember { !isIos && !introHoldElapsed }
     LaunchedEffect(Unit) {
+        if (introHoldElapsed) return@LaunchedEffect
         kotlinx.coroutines.delay(if (playLaunchIntro) AppLaunchIntroMaxDurationMs else AppIntroMinDurationMs)
         introHoldElapsed = true
     }
@@ -672,7 +674,7 @@ internal fun AppGate(
         androidx.compose.animation.AnimatedVisibility(
             visibleState = launchOverlayState,
             enter = fadeIn(tween(400)),
-            exit = fadeOut(tween(400)),
+            exit = fadeOut(tween(if (isIos) 0 else 400)),
             modifier = Modifier.fillMaxSize(),
         ) {
             AppLaunchOverlay(

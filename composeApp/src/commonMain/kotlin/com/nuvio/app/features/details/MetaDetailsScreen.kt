@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details
 
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.isIos
 import com.nuvio.app.features.tracking.providerId
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
@@ -1178,11 +1179,24 @@ fun MetaDetailsScreen(
                         label = "detail_dominant_backdrop_color",
                     )
                     val heroGradientColor = dominantBackdropColor.takeIf { dominantColorEnabled }
+                    // Fast build: pause the hero trailer while the page is actively scrolling and
+                    // once it has scrolled past the top ~20% of the hero, so video decoding does
+                    // not compete with episode scrolling.
+                    val heroScrolledPastPreview = remember(listState, heroHeightPx) {
+                        derivedStateOf {
+                            val measuredHeroHeightPx = heroHeightPx.intValue
+                            listState.isScrollInProgress ||
+                                listState.firstVisibleItemIndex > 0 ||
+                                (measuredHeroHeightPx > 0 &&
+                                    listState.firstVisibleItemScrollOffset > measuredHeroHeightPx * 0.2f)
+                        }
+                    }
                     val heroTrailerPlayWhenReady = {
                         heroTrailerSourceUrl != null &&
                             selectedTrailer == null &&
                             !isLeavingDetails &&
-                            !isHeroCollapsed.value
+                            !isHeroCollapsed.value &&
+                            !(isIos && heroScrolledPastPreview.value)
                     }
                     var heroBackdropPainter by remember(backdropUrl) { mutableStateOf<Painter?>(null) }
                     val onBackdropLoaded: (Painter, ImageBitmap?) -> Unit = { painter, _ ->

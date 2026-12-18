@@ -64,6 +64,29 @@ final class RootComposeViewController: UIViewController {
     private var trailingConstraint: NSLayoutConstraint?
     private var isHalfOpen = false
     private var foldBoundsSize = CGSize.zero
+    // Fast build: remember which window/traits the bar blur was last cleared for, so layout
+    // passes during scrolling don't walk the whole view tree every time.
+    private weak var barBlurWindow: UIWindow?
+    private var barBlurStyle: UIUserInterfaceStyle?
+    private var barBlurCleared = false
+
+    private func removeBarBlurIfNeeded() {
+        let window = viewIfLoaded?.window
+        let style = traitCollection.userInterfaceStyle
+        if barBlurCleared, barBlurWindow === window, barBlurStyle == style, window != nil {
+            // Cheap check: only the navigation/tab bar appearances, no view-tree walk unless
+            // something reset them.
+            if let bar = navigationController?.navigationBar,
+               bar.standardAppearance !== Self.transparentBarAppearance {
+                removeBarBlur()
+            }
+            return
+        }
+        removeBarBlur()
+        barBlurWindow = window
+        barBlurStyle = style
+        barBlurCleared = window != nil
+    }
 
     init(
         contentController: UIViewController,
@@ -150,7 +173,7 @@ final class RootComposeViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         enforceContainingTabBarVisibility()
-        removeBarBlur()
+        removeBarBlurIfNeeded()
         guard view.bounds.size != foldBoundsSize else { return }
         foldBoundsSize = view.bounds.size
         updateFold()

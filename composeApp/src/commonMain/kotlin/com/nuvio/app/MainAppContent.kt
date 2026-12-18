@@ -688,7 +688,7 @@ internal fun MainAppContent(
         // flips initialHomeReady as soon as the first catalog section renders (often well under
         // 5s) so it always wins the race on its own. This just bounds how long a user can get
         // stuck on the loading screen if catalogs never resolve (e.g. every addon manifest fails).
-        kotlinx.coroutines.delay(5_000)
+        kotlinx.coroutines.delay(if (isIos) 0L else 5_000L)
         if (!initialHomeReady) {
             initialHomeReady = true
             InAppLogger.info("App/Runtime", "Initial home ready (fallback timeout, catalogs still loading)")
@@ -2571,7 +2571,7 @@ internal fun MainAppContent(
             androidx.compose.animation.AnimatedVisibility(
                 visibleState = launchOverlayState,
                 enter = fadeIn(),
-                exit = fadeOut(androidx.compose.animation.core.tween(400)),
+                exit = fadeOut(androidx.compose.animation.core.tween(if (isIos) 0 else 400)),
             ) {
                 AppLaunchOverlay(
                     profile = launchOverlayProfile,

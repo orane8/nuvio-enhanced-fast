@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.GraphicsContext
@@ -75,10 +77,27 @@ internal fun Modifier.posterCardClickable(
     val graphicsContext = LocalGraphicsContext.current
     val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext) }
     val onPosterClickAnchor = LocalPosterClickAnchor.current
+    // Fast build: recording every card into an offscreen layer on every draw doubles the draw
+    // cost while scrolling. Only capture while a finger is down on the card (the lift/zoom
+    // always starts from a press) or while it is lifted.
+    var pressedForLift by remember(source) { mutableStateOf(false) }
     val posterModifier = Modifier
+        .pointerInput(source) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val anyPressed = event.changes.any { it.pressed }
+                    if (anyPressed != pressedForLift) pressedForLift = anyPressed
+                }
+            }
+        }
         .drawWithContent {
-            source.layer.record { this@drawWithContent.drawContent() }
-            if (!source.isLifted) drawLayer(source.layer)
+            if (pressedForLift || source.isLifted) {
+                source.layer.record { this@drawWithContent.drawContent() }
+                if (!source.isLifted) drawLayer(source.layer)
+            } else {
+                drawContent()
+            }
         }
         .onGloballyPositioned { coordinates ->
             val position = coordinates.positionInRoot()

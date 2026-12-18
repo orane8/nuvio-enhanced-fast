@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.isIos
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
@@ -1080,7 +1082,8 @@ fun HomeScreen(
     }
     val heroArtworkReady = !showHeroSlot || homeUiState.heroItems.isEmpty() ||
         heroArtworkSettled || heroArtworkWaitElapsed
-    val initialContentReady = (hasRenderableHomeRows && heroArtworkReady) ||
+    // Fast build: on iOS, reveal Home as soon as it composes instead of waiting for rows/hero artwork.
+    val initialContentReady = isIos || (hasRenderableHomeRows && heroArtworkReady) ||
         (showNoSources && !isInitialHomeContentLoading)
     var initialContentReported by remember { mutableStateOf(false) }
 
