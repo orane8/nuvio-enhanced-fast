@@ -4,6 +4,7 @@ import com.nuvio.app.core.ui.Slider
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.streams.SmartStreamPreferencesSheet
 import com.nuvio.app.features.streams.SmartStreamSettingsRepository
+import com.nuvio.app.features.streams.SmartResolutionLimit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,6 +75,85 @@ internal fun PlaybackStreamSettings(
     }
     val hapticFeedback = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
+        SettingsSection(
+            title = "INSTANT PLAY",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Instant Play (Netflix-Style)",
+                    description = "Play starts right away with the best stream (4K first, then 1080p and lower, cached/debrid preferred). The stream list is not shown.",
+                    checked = smartAutoPlay,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        SmartStreamSettingsRepository.update { current -> current.copy(autoPlay = enabled) }
+                        if (enabled) {
+                            PlayerSettingsRepository.setStreamAutoPlayFallbackOnFailure(true)
+                        } else {
+                            PlayerSettingsRepository.setStreamAutoPlayMode(StreamAutoPlayMode.MANUAL)
+                        }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = "Preferred Quality",
+                    description = when (smartStreamSettings.resolutionLimit) {
+                        SmartResolutionLimit.P4K -> "4K"
+                        SmartResolutionLimit.P1080 -> "1080p"
+                        SmartResolutionLimit.AUTO -> "Auto"
+                    },
+                    isTablet = isTablet,
+                    onClick = {
+                        val next = when (smartStreamSettings.resolutionLimit) {
+                            SmartResolutionLimit.P4K -> SmartResolutionLimit.P1080
+                            SmartResolutionLimit.P1080 -> SmartResolutionLimit.AUTO
+                            SmartResolutionLimit.AUTO -> SmartResolutionLimit.P4K
+                        }
+                        SmartStreamSettingsRepository.update { current -> current.copy(resolutionLimit = next) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Silent Fallback on Failure",
+                    description = "If the chosen stream fails or stalls, the next best stream plays automatically.",
+                    checked = settings.streamAutoPlayFallbackOnFailure,
+                    enabled = !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayFallbackOnFailure,
+                )
+                if (settings.streamAutoPlayFallbackOnFailure) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSliderRow(
+                        title = "Max Fallback Attempts",
+                        value = settings.streamAutoPlayFallbackMaxSources,
+                        valueText = { count -> count.toString() },
+                        valueRange = SOURCE_FALLBACK_MAX_SOURCES_RANGE,
+                        step = 1,
+                        isTablet = isTablet,
+                        enabled = !settings.externalPlayerEnabled,
+                        onValueChange = PlayerSettingsRepository::setStreamAutoPlayFallbackMaxSources,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSliderRow(
+                        title = "Startup Timeout",
+                        value = settings.streamAutoPlayFallbackStartupTimeoutSeconds,
+                        valueText = { seconds -> seconds.toString() + "s" },
+                        valueRange = SOURCE_STARTUP_TIMEOUT_SECONDS_RANGE,
+                        step = 1,
+                        isTablet = isTablet,
+                        enabled = !settings.externalPlayerEnabled,
+                        onValueChange = PlayerSettingsRepository::setStreamAutoPlayFallbackStartupTimeoutSeconds,
+                    )
+                }
+            }
+            Text(
+                text = "Long-press Play to open the manual stream picker.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+
         SettingsSection(
             title = stringResource(Res.string.settings_playback_section_stream_selection),
             isTablet = isTablet,

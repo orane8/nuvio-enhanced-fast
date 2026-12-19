@@ -44,13 +44,16 @@ internal data class SmartStreamFilters(
             (if (maxSizeGb != null) 1 else 0) + (if (instantOnly) 1 else 0) + (if (!hideLowQuality) 1 else 0)
 }
 
+internal const val SMART_STREAM_SETTINGS_VERSION = 2
+
 internal data class SmartStreamSettings(
     val sortMode: SmartSortMode = SmartSortMode.BEST_MATCH,
     val rememberChoices: Boolean = true,
     val filters: SmartStreamFilters = SmartStreamFilters(),
-    val resolutionLimit: SmartResolutionLimit = SmartResolutionLimit.AUTO,
+    val resolutionLimit: SmartResolutionLimit = SmartResolutionLimit.P4K,
     val mobileData: SmartMobileData = SmartMobileData.SAVE_DATA,
-    val autoPlay: Boolean = false,
+    // Fast build: Netflix-style Instant Play is on by default for this fork.
+    val autoPlay: Boolean = true,
     val smartSorting: Boolean = true,
 )
 
@@ -86,6 +89,7 @@ internal object SmartStreamSettingsRepository {
             "limit=${settings.resolutionLimit.name}",
             "mobile=${settings.mobileData.name}",
             "auto=${if (settings.autoPlay) 1 else 0}",
+            "v=${SMART_STREAM_SETTINGS_VERSION}",
             "smartsort=${if (settings.smartSorting) 1 else 0}",
             "res=${f.resolutions.joinToString(",") { it.name }}",
             "hdr=${f.hdr.joinToString(",") { it.name }}",
@@ -107,9 +111,15 @@ internal object SmartStreamSettingsRepository {
         return SmartStreamSettings(
             sortMode = enumOr(map["sort"], SmartSortMode.BEST_MATCH),
             rememberChoices = map["remember"] != "0",
-            resolutionLimit = enumOr(map["limit"], SmartResolutionLimit.AUTO),
+            resolutionLimit = enumOr(map["limit"], SmartResolutionLimit.P4K).let { stored ->
+                // Pre-Instant-Play saves stored the old AUTO default; move those to 4K once.
+                if (map["v"] == null && stored == SmartResolutionLimit.AUTO) SmartResolutionLimit.P4K else stored
+            },
             mobileData = enumOr(map["mobile"], SmartMobileData.SAVE_DATA),
-            autoPlay = map["auto"] == "1",
+            // Settings saved before Instant Play became the default have no version marker and
+            // carry auto=0 from the old default, so those upgrade to Instant Play on. Once the
+            // user changes anything, the marker is written and their own choice is kept.
+            autoPlay = if (map["v"] == null) true else map["auto"] == "1",
             smartSorting = map["smartsort"] != "0",
             filters = SmartStreamFilters(
                 resolutions = enumSet<SmartResolution>(map["res"]),

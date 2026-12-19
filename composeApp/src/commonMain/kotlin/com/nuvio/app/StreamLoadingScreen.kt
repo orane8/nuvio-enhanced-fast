@@ -1,21 +1,39 @@
 package com.nuvio.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.features.player.OpeningOverlay
-import com.nuvio.app.features.player.subtitleLoadingStatusMessage
 import com.nuvio.app.features.streams.StreamLaunch
 import com.nuvio.app.features.streams.StreamsUiState
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.debrid_resolving_stream
-import nuvio.composeapp.generated.resources.player_loading_preparing
-import nuvio.composeapp.generated.resources.smart_streams_autoplay_candidate
-import nuvio.composeapp.generated.resources.smart_streams_autoplay_searching
-import nuvio.composeapp.generated.resources.streams_finding_source
-import nuvio.composeapp.generated.resources.streams_loading_subtitles
-import nuvio.composeapp.generated.resources.youtube_resolving_stream
+import nuvio.composeapp.generated.resources.action_back
 import org.jetbrains.compose.resources.stringResource
 
+private val NetflixLoadingRed = Color(0xFFE50914)
+private val NetflixBackButtonFill = Color(0xFF2A2A2A)
+
+/**
+ * Netflix-style loading screen shown while Instant Play finds and opens a stream:
+ * pure black background, a round back button at the top-left to cancel, and a centered
+ * Netflix-red spinner. No stream list, addon chips or "Select Stream" header.
+ */
 @Composable
 internal fun StreamLoadingScreen(
     launch: StreamLaunch,
@@ -25,32 +43,40 @@ internal fun StreamLoadingScreen(
     resolvingYouTubeStream: Boolean = false,
     onBack: () -> Unit,
     preparingPlayback: Boolean = false,
-    /** Replaces the generic preparing text, such as the release automatic fallback is trying. */
+    /** Kept for call-site compatibility; the Netflix-style screen shows no status text. */
     preparingMessage: String? = null,
 ) {
-    val message = when {
-        !showStatus -> null
-        resolvingDebridStream -> stringResource(Res.string.debrid_resolving_stream)
-        resolvingYouTubeStream -> stringResource(Res.string.youtube_resolving_stream)
-        preparingPlayback -> preparingMessage ?: stringResource(Res.string.player_loading_preparing)
-        state.overlayMessage == stringResource(Res.string.streams_loading_subtitles) -> subtitleLoadingStatusMessage()
-        state.overlayMessage != null -> state.overlayMessage
-        state.autoPlayStream == null && state.smartAutoPlaySearch != null -> {
-            val search = state.smartAutoPlaySearch
-            val searching = stringResource(Res.string.smart_streams_autoplay_searching, search.loadedSources, search.totalSources)
-            search.candidateSummary?.takeIf { it.isNotBlank() }
-                ?.let { "$searching\n" + stringResource(Res.string.smart_streams_autoplay_candidate, it) }
-                ?: searching
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            // Swallow taps so nothing underneath (the stream list) can be pressed.
+            .clickable(interactionSource = null, indication = null) {},
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(start = 16.dp, top = 8.dp)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(NetflixBackButtonFill)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(Res.string.action_back),
+                tint = Color.White,
+                modifier = Modifier.size(24.dp),
+            )
         }
-        state.autoPlayStream != null -> stringResource(Res.string.player_loading_preparing)
-        else -> stringResource(Res.string.streams_finding_source)
+        CircularProgressIndicator(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(48.dp),
+            color = NetflixLoadingRed,
+            strokeWidth = 4.dp,
+        )
     }
-    OpeningOverlay(
-        artwork = launch.background ?: launch.poster,
-        logo = launch.logo,
-        title = launch.title,
-        onBack = onBack,
-        horizontalSafePadding = 0.dp,
-        message = message,
-    )
 }

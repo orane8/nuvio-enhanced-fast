@@ -611,9 +611,10 @@ internal fun HomeHeroSection(
                                     Brush.verticalGradient(
                                         colorStops = arrayOf(
                                             0.0f to Color.Transparent,
-                                            0.45f to Color.Transparent,
-                                            0.72f to Color.Black.copy(alpha = 0.62f),
-                                            1.0f to Color.Black.copy(alpha = 0.94f),
+                                            0.40f to Color.Transparent,
+                                            0.66f to Color.Black.copy(alpha = 0.72f),
+                                            0.84f to Color.Black.copy(alpha = 0.97f),
+                                            1.0f to Color.Black,
                                         ),
                                     ),
                                 )
@@ -630,26 +631,36 @@ internal fun HomeHeroSection(
                         ) {
                             val heroLogoUrl = currentItem.logo?.takeIf { it.isNotBlank() }
                             var heroLogoFailed by remember(currentItem.id, heroLogoUrl) { mutableStateOf(false) }
-                            if (heroLogoUrl != null && !heroLogoFailed) {
-                                AsyncImage(
-                                    model = heroLogoUrl,
-                                    contentDescription = currentItem.name,
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.72f)
-                                        .height(64.dp),
-                                    contentScale = ContentScale.Fit,
-                                    onError = { heroLogoFailed = true },
-                                )
-                            } else {
-                                Text(
-                                    text = currentItem.name,
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Black,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            // Poster artwork (RPDB/TMDB) already has the title baked in, so only
+                            // overlay the logo/title when the card is not showing that poster
+                            // (no poster available, wide backdrop card, or a trailer is playing).
+                            val heroShowsPosterArtwork =
+                                effectiveArtworkSource == HomeHeroArtworkSource.POSTER &&
+                                    !currentItem.poster.isNullOrBlank() &&
+                                    !(heroTrailerPlaybackSource != null && heroTrailerReady)
+                            if (!heroShowsPosterArtwork) {
+                                if (heroLogoUrl != null && !heroLogoFailed) {
+                                    AsyncImage(
+                                        model = heroLogoUrl,
+                                        contentDescription = currentItem.name,
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.72f)
+                                            .height(64.dp),
+                                        contentScale = ContentScale.Fit,
+                                        onError = { heroLogoFailed = true },
+                                    )
+                                } else {
+                                    Text(
+                                        text = currentItem.name,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.Black,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
                             }
 
                             val genreLine = remember(currentItem) {
@@ -659,7 +670,6 @@ internal fun HomeHeroSection(
                                 }.joinToString(" • ")
                             }
                             if (genreLine.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = genreLine,
                                     color = Color.White.copy(alpha = 0.88f),

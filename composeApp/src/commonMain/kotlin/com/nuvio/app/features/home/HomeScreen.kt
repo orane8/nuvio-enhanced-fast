@@ -8,6 +8,7 @@ import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -1128,6 +1131,9 @@ fun HomeScreen(
         onInitialContentRendered?.invoke()
     }
 
+    var netflixPinnedTopBarHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val containerMaxHeight = maxHeight
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
@@ -1212,7 +1218,21 @@ fun HomeScreen(
                     val spacerStatusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     val spacerPhysicalInset = platformPhysicalTopInset()
                     val spacerTopInset = if (spacerPhysicalInset > spacerStatusInset) spacerPhysicalInset else spacerStatusInset
-                    Spacer(modifier = Modifier.fillMaxWidth().height(spacerTopInset + 96.dp))
+                    // Reserve the pinned top bar's real height (+ small gap) so the hero card
+                    // starts below the filter pills. The list adds a 12dp gap after this spacer
+                    // and the hero card adds 4dp top padding.
+                    val measuredTopBarHeight = netflixPinnedTopBarHeight
+                    val topBarReserve = if (measuredTopBarHeight > 0.dp) {
+                        measuredTopBarHeight
+                    } else {
+                        spacerTopInset + 100.dp
+                    }
+                    val heroCardExtraPadding = if (showHeroSlot) 4.dp else 0.dp
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height((topBarReserve + 8.dp - 12.dp - heroCardExtraPadding).coerceAtLeast(0.dp)),
+                    )
                 }
 
                 if (showHeroSlot) {
@@ -1520,17 +1540,21 @@ fun HomeScreen(
                 }
             }
             // Pinned Netflix iOS top bar: stays visible above the hero while scrolling.
-            Box(
+            // Solid black behind the status bar, title row and filter pills so scrolled
+            // rows disappear cleanly behind it, with only a short fade below the pills.
+            Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.72f),
-                            1.0f to Color.Black.copy(alpha = 0.0f),
-                        ),
-                    ),
+                    .fillMaxWidth(),
             ) {
+              Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black)
+                    .onGloballyPositioned { coordinates ->
+                        netflixPinnedTopBarHeight = with(density) { coordinates.size.height.toDp() }
+                    },
+              ) {
                 val netflixProfileState by ProfileRepository.state.collectAsStateWithLifecycle()
                 val netflixProfileName = netflixProfileState.activeProfile?.name
                 NetflixHomeTopBar(
@@ -1547,6 +1571,18 @@ fun HomeScreen(
                     onLiveTvClick = onLiveTvClick,
                     onCategoriesClick = { showCategoriesModal = true },
                 )
+              }
+              Box(
+                  modifier = Modifier
+                      .fillMaxWidth()
+                      .height(18.dp)
+                      .background(
+                          Brush.verticalGradient(
+                              0.0f to Color.Black,
+                              1.0f to Color.Transparent,
+                          ),
+                      ),
+              )
             }
             if (showCategoriesModal) {
                 val netflixCategoryEntries = remember(collections, homeUiState.sections) {
