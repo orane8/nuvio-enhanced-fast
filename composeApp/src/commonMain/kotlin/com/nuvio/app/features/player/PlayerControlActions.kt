@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,11 +55,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -67,6 +74,7 @@ import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -510,4 +518,222 @@ internal data class PlayerControlAction(
     val iconSize: Dp = 24.dp,
     val popup: (@Composable () -> Unit)? = null,
     val tint: Color = Color.White,
+)
+
+/**
+ * Onyx / Netflix-style player top bar: a plain back chevron on the left and the centered title
+ * (movie title, or show + episode). No top-right button capsule.
+ */
+@Composable
+internal fun NetflixPlayerTopBar(
+    title: String,
+    seasonNumber: Int?,
+    episodeNumber: Int?,
+    episodeTitle: String?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val displayTitle = if (seasonNumber != null && episodeNumber != null) {
+        val code = "S${seasonNumber}:E${episodeNumber}"
+        val displayEpisodeTitle = localizedEpisodeTitle(episodeTitle, episodeNumber)
+        if (displayEpisodeTitle.isNullOrBlank()) {
+            "${title} · ${code}"
+        } else {
+            "${title} · ${code} · ${displayEpisodeTitle}"
+        }
+    } else {
+        title
+    }
+    val backDescription = stringResource(Res.string.compose_player_close)
+    Box(
+        modifier = modifier.fillMaxWidth().height(48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = displayTitle,
+            color = Color.White,
+            style = MaterialTheme.nuvioTypeScale.bodyMd.copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 64.dp),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(44.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onBack)
+                .semantics { contentDescription = backDescription },
+            contentAlignment = Alignment.Center,
+        ) {
+            NuvioBackChevron()
+        }
+    }
+}
+
+@Composable
+private fun NuvioBackChevron() {
+    androidx.compose.foundation.Canvas(modifier = Modifier.size(width = 14.dp, height = 24.dp)) {
+        val stroke = 2.6.dp.toPx()
+        val w = size.width
+        val h = size.height
+        drawLine(
+            color = Color.White,
+            start = androidx.compose.ui.geometry.Offset(w - stroke / 2f, stroke / 2f),
+            end = androidx.compose.ui.geometry.Offset(stroke / 2f, h / 2f),
+            strokeWidth = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        drawLine(
+            color = Color.White,
+            start = androidx.compose.ui.geometry.Offset(stroke / 2f, h / 2f),
+            end = androidx.compose.ui.geometry.Offset(w - stroke / 2f, h - stroke / 2f),
+            strokeWidth = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+    }
+}
+
+/**
+ * Onyx / Netflix-style bottom row: only Speed, Episodes (series), Audio & Subtitles and Sources,
+ * evenly spaced with an icon above a short label.
+ */
+@Composable
+internal fun NetflixPlayerBottomActions(
+    playbackSpeed: Float,
+    onSpeedClick: (() -> Unit)?,
+    speedPickerVisible: Boolean,
+    onSpeedSelected: (Float) -> Unit,
+    onSpeedPickerDismiss: () -> Unit,
+    onEpisodesClick: (() -> Unit)?,
+    onAudioSubtitlesClick: (() -> Unit)?,
+    onSourcesClick: (() -> Unit)?,
+    onLiveChannelsClick: (() -> Unit)?,
+    onInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val episodesPainter = appIconPainter(AppIconResource.PlayerEpisodes)
+    val audioPainter = appIconPainter(AppIconResource.PlayerAudioFilled)
+    val sourcesPainter = appIconPainter(AppIconResource.PlayerSource)
+    val items = buildList<NetflixPlayerBottomItem> {
+        onSpeedClick?.let { click ->
+            add(
+                NetflixPlayerBottomItem(
+                    label = "Speed (${formatPlaybackSpeedLabel(playbackSpeed)})",
+                    icon = Icons.Rounded.Speed,
+                    onClick = click,
+                    popup = {
+                        PlayerSpeedPopup(
+                            visible = speedPickerVisible,
+                            currentSpeed = playbackSpeed,
+                            onSpeedSelected = onSpeedSelected,
+                            onDismiss = onSpeedPickerDismiss,
+                        )
+                    },
+                ),
+            )
+        }
+        onEpisodesClick?.let { click ->
+            add(
+                NetflixPlayerBottomItem(
+                    label = stringResource(Res.string.compose_player_episodes),
+                    painter = episodesPainter,
+                    onClick = click,
+                ),
+            )
+        }
+        onAudioSubtitlesClick?.let { click ->
+            add(
+                NetflixPlayerBottomItem(
+                    label = "Audio & Subtitles",
+                    painter = audioPainter,
+                    onClick = click,
+                ),
+            )
+        }
+        onSourcesClick?.let { click ->
+            add(
+                NetflixPlayerBottomItem(
+                    label = stringResource(Res.string.compose_player_sources),
+                    painter = sourcesPainter,
+                    onClick = click,
+                ),
+            )
+        }
+        if (onSourcesClick == null && onLiveChannelsClick != null) {
+            add(
+                NetflixPlayerBottomItem(
+                    label = stringResource(Res.string.compose_player_channels),
+                    painter = sourcesPainter,
+                    onClick = onLiveChannelsClick,
+                ),
+            )
+        }
+    }
+    if (items.isEmpty()) return
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Top,
+        ) {
+            items.forEach { item ->
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Button) {
+                                onInteraction()
+                                item.onClick()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .semantics { contentDescription = item.label },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        val painter = item.painter
+                        val icon = item.icon
+                        if (painter != null) {
+                            Icon(
+                                painter = painter,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        } else if (icon != null) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                        Text(
+                            text = item.label,
+                            color = Color.White.copy(alpha = 0.92f),
+                            style = MaterialTheme.nuvioTypeScale.labelSm.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    item.popup?.invoke()
+                }
+            }
+        }
+    }
+}
+
+private class NetflixPlayerBottomItem(
+    val label: String,
+    val onClick: () -> Unit,
+    val painter: Painter? = null,
+    val icon: ImageVector? = null,
+    val popup: (@Composable () -> Unit)? = null,
 )

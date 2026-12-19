@@ -19,6 +19,9 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
@@ -34,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.PaddingValues
@@ -1041,6 +1045,52 @@ fun MetaDetailsScreen(
                             }
                         }
                     }
+                val onSourcesActionClick: (() -> Unit)? = manualPlayHandler
+                    ?.takeIf { !shufflePoolEmpty && playbackAvailability.canStream(meta.type, primaryVideoId) }
+                    ?.let { manualPlay ->
+                        {
+                            stopHeroTrailerForNavigation()
+                            when {
+                                (meta.type == "series" || hasEpisodes) && seriesAction != null -> {
+                                    manualPlay(
+                                        meta.type,
+                                        seriesStreamVideoId ?: seriesAction.videoId,
+                                        meta.id,
+                                        meta.type,
+                                        meta.name,
+                                        meta.logo,
+                                        meta.poster,
+                                        meta.background,
+                                        seriesAction.seasonNumber,
+                                        seriesAction.episodeNumber,
+                                        seriesAction.episodeTitle,
+                                        seriesAction.episodeThumbnail,
+                                        seriesPauseDescription,
+                                        seriesAction.resumePositionMs,
+                                    )
+                                }
+
+                                else -> {
+                                    manualPlay(
+                                        meta.type,
+                                        meta.id,
+                                        meta.id,
+                                        meta.type,
+                                        meta.name,
+                                        meta.logo,
+                                        meta.poster,
+                                        meta.background,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        meta.description,
+                                        movieProgress?.lastPositionMs,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 val onEpisodePlayClick: (MetaVideo) -> Unit = { video ->
                     val season = video.season
                     val episode = video.episode
@@ -1449,6 +1499,9 @@ fun MetaDetailsScreen(
                                         },
                                         onCommentClick = { review -> selectedComment = review },
                                         onTrailerClick = resolveTrailer,
+                                        onPlayTrailerAction = meta.trailers.firstOrNull()?.let { trailer -> { resolveTrailer(trailer) } },
+                                        onSourcesAction = onSourcesActionClick,
+                                        onShareAction = { shareTitleText(shareTextForMeta(meta)) },
                                         progressByVideoId = progressByVideoId,
                                         watchedKeys = watchedUiState.watchedKeys,
                                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -2156,6 +2209,29 @@ private fun DetailHeaderOverlay(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
         )
+        val airPlayAction = rememberDetailAirPlayAction()
+        if (airPlayAction != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentWidth(Alignment.End)
+                    .padding(
+                        end = 16.dp,
+                        top = maxOf(
+                            WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                            platformPhysicalTopInset(),
+                        ) + 8.dp,
+                    )
+                    .zIndex(2f)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.38f))
+                    .clickable(role = Role.Button, onClick = airPlayAction),
+                contentAlignment = Alignment.Center,
+            ) {
+                DetailAirPlayGlyph()
+            }
+        }
     }
 
     if (verticalBarWidth() == 0.dp) {
@@ -2269,6 +2345,9 @@ private fun LazyListScope.configuredMetaSectionItems(
     onLoadMoreComments: () -> Unit,
     onCommentClick: (TraktCommentReview) -> Unit,
     onTrailerClick: (MetaTrailer) -> Unit,
+    onPlayTrailerAction: (() -> Unit)? = null,
+    onSourcesAction: (() -> Unit)? = null,
+    onShareAction: (() -> Unit)? = null,
     progressByVideoId: Map<String, WatchProgressEntry>,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
@@ -2419,9 +2498,18 @@ private fun LazyListScope.configuredMetaSectionItems(
         // External icon row, then Production, Cast, Episodes / More Like This.
         val phoneActions = enabledItems.firstOrNull { it.key == MetaScreenSectionKey.ACTIONS }
         val phoneOverview = enabledItems.firstOrNull { it.key == MetaScreenSectionKey.OVERVIEW }
-        val phoneRest = enabledItems.filter {
+        val phoneRestUnsorted = enabledItems.filter {
             it.key != MetaScreenSectionKey.ACTIONS && it.key != MetaScreenSectionKey.OVERVIEW
         }
+        // Onyx / Netflix iOS phone order: tabs (Episodes / More Like This / Trailers & More) come
+        // straight after the icon row; Production, Cast, Comments and details follow below them.
+        val phoneTabKeySet = setOf(
+            MetaScreenSectionKey.EPISODES,
+            MetaScreenSectionKey.MORE_LIKE_THIS,
+            MetaScreenSectionKey.TRAILERS,
+        )
+        val phoneRest = phoneRestUnsorted.filter { it.key in phoneTabKeySet } +
+            phoneRestUnsorted.filter { it.key !in phoneTabKeySet }
         fun addPhoneSection(section: MetaScreenSectionItem, suffix: String = "") {
             if (section.key == MetaScreenSectionKey.EPISODES && sectionHasContent(section.key) && addLazyEpisodeItems()) return
             if (!sectionHasContent(section.key)) return
@@ -2454,6 +2542,10 @@ private fun LazyListScope.configuredMetaSectionItems(
                             showPrimaryButtons = false,
                             showIconActions = true,
                             shortIconLabels = true,
+                            netflixPhoneIcons = true,
+                            onTrailerClick = onPlayTrailerAction,
+                            onSourcesClick = onSourcesAction,
+                            onShareClick = onShareAction,
                         )
                     }
                 }
@@ -2467,7 +2559,7 @@ private fun LazyListScope.configuredMetaSectionItems(
         }
         if (phoneActions != null) addPhoneSection(phoneActions)
         if (phoneOverview != null) addPhoneSection(phoneOverview)
-        if (phoneActions != null && settings.iconActionRow) addPhoneSection(phoneActions, suffix = "-icons")
+        if (phoneActions != null) addPhoneSection(phoneActions, suffix = "-icons")
 
         val phoneTabKeys = setOf(
             MetaScreenSectionKey.EPISODES,
@@ -2774,6 +2866,7 @@ private fun ConfiguredMetaSections(
                     isMdbListActive = isMdbListActive,
                     ratingOrder = ratingOrder,
                     horizontalScrollPadding = horizontalScrollPadding,
+                    compactCredits = !isTablet,
                 )
             }
             MetaScreenSectionKey.PRODUCTION -> {
@@ -2880,6 +2973,7 @@ private fun ConfiguredMetaSections(
                             ?.takeIf { meta.moreLikeThisHasMore && meta.moreLikeThisSource != null }
                             ?.let { open -> { open(meta) } },
                         onPosterClick = onOpenMeta,
+                        gridColumns = if (isTablet) 0 else 3,
                     )
                 }
             }
@@ -2900,7 +2994,7 @@ private fun ConfiguredMetaSections(
                 if (!renderedNetflixTabs) {
                     renderedNetflixTabs = true
                     TabbedSectionGroup(
-                        tabs = netflixTabMembers.map { it.key to it.title },
+                        tabs = netflixTabMembers.map { it.key to if (it.key == MetaScreenSectionKey.TRAILERS) "Trailers & More" else it.title },
                     ) { activeKey ->
                         RenderSection(activeKey, showHeader = false)
                     }
@@ -3059,4 +3153,33 @@ private fun Color.blendTowards(target: Color, fraction: Float): Color {
         blue = blue + (target.blue - blue) * clamped,
         alpha = alpha + (target.alpha - alpha) * clamped,
     )
+}
+
+@Composable
+private fun DetailAirPlayGlyph() {
+    androidx.compose.foundation.Canvas(modifier = Modifier.size(20.dp)) {
+        val stroke = 1.7.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.08f, h * 0.68f)
+            lineTo(w * 0.08f, h * 0.2f)
+            quadraticTo(w * 0.08f, h * 0.1f, w * 0.18f, h * 0.1f)
+            lineTo(w * 0.82f, h * 0.1f)
+            quadraticTo(w * 0.92f, h * 0.1f, w * 0.92f, h * 0.2f)
+            lineTo(w * 0.92f, h * 0.68f)
+        }
+        drawPath(
+            path = path,
+            color = Color.White,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+        )
+        val tri = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.5f, h * 0.5f)
+            lineTo(w * 0.8f, h * 0.9f)
+            lineTo(w * 0.2f, h * 0.9f)
+            close()
+        }
+        drawPath(tri, color = Color.White)
+    }
 }

@@ -276,7 +276,7 @@ fun DetailHero(
                         .fillMaxWidth()
                         .padding(horizontal = if (isTablet) 32.dp else 16.dp)
                         .padding(bottom = 10.dp),
-                    horizontalAlignment = Alignment.Start,
+                    horizontalAlignment = if (isTablet) Alignment.Start else Alignment.CenterHorizontally,
                 ) {
                     if (logoUrl != null && !logoLoadError) {
                         AsyncImage(
@@ -286,7 +286,7 @@ fun DetailHero(
                                 .fillMaxWidth(if (isTablet) 0.52f else 0.62f)
                                 .widthIn(max = contentMaxWidth)
                                 .height(if (isTablet) 68.dp else 56.dp),
-                            alignment = Alignment.CenterStart,
+                            alignment = if (isTablet) Alignment.CenterStart else Alignment.Center,
                             contentScale = ContentScale.Fit,
                             onError = { logoLoadError = true },
                         )
@@ -297,96 +297,136 @@ fun DetailHero(
                             style = if (isTablet) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Black,
                             color = NetflixTokens.TextPrimary,
-                            textAlign = TextAlign.Start,
+                            textAlign = if (isTablet) TextAlign.Start else TextAlign.Center,
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        meta.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { year ->
-                            Text(
-                                text = year,
-                                color = NetflixTokens.TextSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
+                    if (!isTablet) {
+                        // Onyx / Netflix iOS phone hero: centered title logo and one clean metadata line.
+                        Spacer(modifier = Modifier.height(18.dp))
+                        val metaParts = buildList {
+                            meta.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { add(it) }
+                            meta.ageRating?.takeIf { it.isNotBlank() }?.let { add(it) }
+                            formatRuntimeForDisplay(meta.runtime)?.takeIf { it.isNotBlank() }?.let { add(it) }
                         }
-                        meta.ageRating?.takeIf { it.isNotBlank() }?.let { rating ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(NetflixTokens.ButtonDark)
-                                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(3.dp))
-                                    .padding(horizontal = 5.dp, vertical = 1.dp),
-                            ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (metaParts.isNotEmpty()) {
                                 Text(
-                                    text = rating,
-                                    color = NetflixTokens.TextPrimary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    text = metaParts.joinToString(" \u00b7 "),
+                                    color = Color(0xFFBCBCBC),
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
                                 )
                             }
-                        }
-                        formatRuntimeForDisplay(meta.runtime)?.takeIf { it.isNotBlank() }?.let { runtime ->
-                            Text(
-                                text = runtime,
-                                color = NetflixTokens.TextSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(3.dp))
-                                .border(1.dp, NetflixTokens.TextSecondary.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
-                                .padding(horizontal = 4.dp, vertical = 1.dp),
-                        ) {
-                            Text(
-                                text = "4K",
-                                color = NetflixTokens.TextSecondary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        meta.imdbRating?.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { imdb ->
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                            listOf("4K").forEach { tag ->
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(3.dp))
-                                        .background(Color(0xFFF5C518))
-                                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(3.dp))
+                                        .padding(horizontal = 4.dp, vertical = 0.5.dp),
                                 ) {
                                     Text(
-                                        text = "IMDb",
-                                        color = Color.Black,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
+                                        text = tag,
+                                        color = Color(0xFFD2D2D2),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
-                                Text(
-                                    text = formatOneDecimal(imdb),
-                                    color = NetflixTokens.TextPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
                             }
                         }
-                    }
-
-                    if (meta.genres.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = meta.genres.take(3).joinToString(" \u2022 "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NetflixTokens.TextSecondary,
-                            textAlign = TextAlign.Start,
-                        )
+                    } else {
+                    Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            meta.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { year ->
+                                Text(
+                                    text = year,
+                                    color = NetflixTokens.TextSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                            meta.ageRating?.takeIf { it.isNotBlank() }?.let { rating ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(NetflixTokens.ButtonDark)
+                                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(3.dp))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                                ) {
+                                    Text(
+                                        text = rating,
+                                        color = NetflixTokens.TextPrimary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                            formatRuntimeForDisplay(meta.runtime)?.takeIf { it.isNotBlank() }?.let { runtime ->
+                                Text(
+                                    text = runtime,
+                                    color = NetflixTokens.TextSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .border(1.dp, NetflixTokens.TextSecondary.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                            ) {
+                                Text(
+                                    text = "4K",
+                                    color = NetflixTokens.TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            meta.imdbRating?.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { imdb ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Color(0xFFF5C518))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    ) {
+                                        Text(
+                                            text = "IMDb",
+                                            color = Color.Black,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Black,
+                                        )
+                                    }
+                                    Text(
+                                        text = formatOneDecimal(imdb),
+                                        color = NetflixTokens.TextPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+    
+                        if (meta.genres.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = meta.genres.take(3).joinToString(" \u2022 "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NetflixTokens.TextSecondary,
+                                textAlign = TextAlign.Start,
+                            )
+                        }
                     }
                 }
             }

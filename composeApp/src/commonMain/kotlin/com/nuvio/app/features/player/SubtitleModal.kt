@@ -87,6 +87,7 @@ fun SubtitleModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     supportsAssStyleCustomization: Boolean = false,
+    onSwitchToAudio: (() -> Unit)? = null,
 ) {
     val effectiveSelectedAddonSubtitle = selectedAddonSubtitle
         ?: addonSubtitles.findSelectedAddon(selectedAddonSubtitleId)
@@ -174,6 +175,14 @@ fun SubtitleModal(
         contentPadding = PaddingValues(start = 52.dp, end = 52.dp, top = 36.dp, bottom = 76.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            if (onSwitchToAudio != null) {
+                AudioSubtitlesSwitch(
+                    audioSelected = false,
+                    onAudioClick = onSwitchToAudio,
+                    onSubtitlesClick = {},
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
             val railMaxHeight = (maxHeight - 72.dp).coerceAtLeast(120.dp)
 
             Column(

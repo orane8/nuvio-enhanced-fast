@@ -596,7 +596,7 @@ internal fun NetflixHeaderIconButton(
     }
 }
 
-internal const val ORANEFLIX_HEADER_TITLE = "OraneFlix"
+internal const val ORANEFLIX_HEADER_TITLE = "Onyx"
 
 /**
  * OraneFlix mark: a bold geometric "O" in Netflix red (#E50914) with a deeper crimson (#B20710)

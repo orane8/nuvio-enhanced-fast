@@ -56,6 +56,8 @@ internal val PlayerTimelineContentInset = 2.dp
 
 internal val PlayerChapterMarkWidth = 2.dp
 
+internal val NetflixPlayerRed = Color(0xFFE50914)
+
 internal val PlayerChapterMarkColor = Color.Black.copy(alpha = 0.6f)
 
 @Composable
@@ -137,6 +139,8 @@ internal fun PlayerTimeline(
     onTouchChange: (Boolean) -> Unit = {},
     /** Each chapter after the first gets a mark where it starts. */
     chapters: List<PlayerChapter> = emptyList(),
+    /** Netflix iOS style: thin red track with a small red thumb dot. */
+    netflixStyle: Boolean = false,
 ) {
     val durationMs = snapshot.durationMs.coerceAtLeast(0L)
     val rangeEnd = durationMs.coerceAtLeast(1L).toFloat()
@@ -153,7 +157,9 @@ internal fun PlayerTimeline(
     val isInteracting = enabled && durationMs > 0L && (isPressed || isDragged)
     ReportTimelineTouch(isInteracting, onTouchChange)
     val trackThickness by animateDpAsState(
-        targetValue = if (isInteracting) 10.dp else 6.dp,
+        targetValue = if (netflixStyle) {
+            if (isInteracting) 5.dp else 3.dp
+        } else if (isInteracting) 10.dp else 6.dp,
         animationSpec = tween(durationMillis = if (isInteracting) 140 else 180),
         label = "playerTimelineThickness",
     )
@@ -195,7 +201,7 @@ internal fun PlayerTimeline(
                                 val trackOrigin = Offset(0f, 35.dp.toPx() - trackHeight / 2)
                                 val radius = CornerRadius(trackHeight / 2)
                                 drawRoundRect(
-                                    color = PlayerBaseTrackColor,
+                                    color = if (netflixStyle) Color.White.copy(alpha = 0.32f) else PlayerBaseTrackColor,
                                     topLeft = trackOrigin,
                                     size = Size(size.width, trackHeight),
                                     cornerRadius = radius,
@@ -206,18 +212,37 @@ internal fun PlayerTimeline(
                                     size = Size(size.width * bufferedFraction, trackHeight),
                                     cornerRadius = radius,
                                 )
-                                drawRoundRect(
-                                    brush = accentBrush,
-                                    topLeft = trackOrigin,
-                                    size = Size(size.width * (state.value / rangeEnd).coerceIn(0f, 1f), trackHeight),
-                                    cornerRadius = radius,
-                                )
+                                val playedFraction = (state.value / rangeEnd).coerceIn(0f, 1f)
+                                if (netflixStyle) {
+                                    drawRoundRect(
+                                        color = NetflixPlayerRed,
+                                        topLeft = trackOrigin,
+                                        size = Size(size.width * playedFraction, trackHeight),
+                                        cornerRadius = radius,
+                                    )
+                                } else {
+                                    drawRoundRect(
+                                        brush = accentBrush,
+                                        topLeft = trackOrigin,
+                                        size = Size(size.width * playedFraction, trackHeight),
+                                        cornerRadius = radius,
+                                    )
+                                }
                                 val markWidth = PlayerChapterMarkWidth.toPx()
-                                chapterMarks.forEach { fraction ->
+                                if (!netflixStyle) chapterMarks.forEach { fraction ->
                                     drawRect(
                                         color = PlayerChapterMarkColor,
                                         topLeft = Offset(size.width * fraction - markWidth / 2f, trackOrigin.y),
                                         size = Size(markWidth, trackHeight),
+                                    )
+                                }
+                                if (netflixStyle) {
+                                    val thumbRadius = (if (isInteracting) 9.dp else 6.5.dp).toPx()
+                                    val cx = (size.width * playedFraction).coerceIn(thumbRadius, size.width - thumbRadius)
+                                    drawCircle(
+                                        color = NetflixPlayerRed,
+                                        radius = thumbRadius,
+                                        center = Offset(cx, trackOrigin.y + trackHeight / 2f),
                                     )
                                 }
                             },

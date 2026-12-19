@@ -24,6 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Slideshow
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Icon
@@ -113,6 +117,7 @@ fun DetailActionButtons(
     onRateClick: (() -> Unit)? = null,
     showPrimaryButtons: Boolean = true,
     showIconActions: Boolean = true,
+    netflixPhoneIcons: Boolean = false,
 ) {
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
     val buttonHeight = if (isTablet) 52.dp else 46.dp
@@ -152,7 +157,7 @@ fun DetailActionButtons(
                         .fillMaxWidth()
                         .height(buttonHeight),
                     shape = playShape,
-                    color = if (isTablet) NetflixTokens.ButtonDark else Color(0xFF2A2A2A),
+                    color = if (isTablet) NetflixTokens.ButtonDark else Color(0xFF262626),
                     contentColor = NetflixTokens.TextPrimary,
                 ) {
                     Row(
@@ -180,7 +185,13 @@ fun DetailActionButtons(
                 }
             }
             }
-            if (showIconActions && iconActions.isNotEmpty()) {
+            if (showIconActions && netflixPhoneIcons && iconActions.isNotEmpty()) {
+                NetflixDetailIconRow(
+                    actions = iconActions,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+            }
+            if (showIconActions && iconActions.isNotEmpty() && !netflixPhoneIcons) {
                 DetailIconActionRow(
                     actions = iconActions,
                     preferredSize = iconButtonSize,
@@ -416,6 +427,10 @@ fun DetailActions(
     showPrimaryButtons: Boolean = true,
     showIconActions: Boolean = true,
     shortIconLabels: Boolean = false,
+    netflixPhoneIcons: Boolean = false,
+    onTrailerClick: (() -> Unit)? = null,
+    onSourcesClick: (() -> Unit)? = null,
+    onShareClick: (() -> Unit)? = null,
 ) {
     val actionSet = detailActionSet(
         isSaved = isSaved,
@@ -433,7 +448,31 @@ fun DetailActions(
     val shuffleAction = actionSet.shuffle
     val watchedAction = actionSet.watched
     val saveAction = actionSet.save
-    val iconActions = actionSet.icons
+    val saveActionForNetflix = actionSet.save
+    val iconActions = if (netflixPhoneIcons) {
+        buildList {
+            add(
+                DetailSecondaryAction(
+                    label = "My List",
+                    icon = if (isSaved) Icons.Rounded.Check else Icons.Default.Add,
+                    isActive = isSaved,
+                    onClick = onSaveClick,
+                    onLongClick = onSaveLongClick,
+                ),
+            )
+            onTrailerClick?.let { trailer ->
+                add(DetailSecondaryAction(label = "Trailer", icon = Icons.Rounded.Slideshow, onClick = trailer))
+            }
+            onSourcesClick?.let { sources ->
+                add(DetailSecondaryAction(label = "Sources", icon = Icons.Rounded.Layers, onClick = sources))
+            }
+            onShareClick?.let { share ->
+                add(DetailSecondaryAction(label = "Share", icon = Icons.Rounded.IosShare, onClick = share))
+            }
+        }
+    } else {
+        actionSet.icons
+    }
     DetailActionButtons(
         playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
         playEnabled = playEnabled,
@@ -453,6 +492,7 @@ fun DetailActions(
         onRateClick = onRateClick,
         showPrimaryButtons = showPrimaryButtons,
         showIconActions = showIconActions,
+        netflixPhoneIcons = netflixPhoneIcons,
     )
 }
 
@@ -826,5 +866,49 @@ private fun fitIconActionRow(
         IconActionRowLayout(shrunkSize, minSpacing, true)
     } else {
         IconActionRowLayout(minSize, minSpacing, false)
+    }
+}
+
+/** Onyx / Netflix iOS phone action row: evenly spaced icon-over-label buttons, no cards. */
+@Composable
+private fun NetflixDetailIconRow(
+    actions: List<DetailSecondaryAction>,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.Top,
+    ) {
+        actions.forEach { action ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .combinedClickable(
+                        role = Role.Button,
+                        onClick = action.onClick,
+                        onLongClick = action.onLongClick,
+                    )
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = action.icon,
+                    contentDescription = action.label,
+                    tint = if (action.isActive) NetflixTokens.Red else Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+                Text(
+                    text = action.label,
+                    color = Color(0xFFB3B3B3),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

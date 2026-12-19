@@ -1165,6 +1165,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             }
         },
         onAudioModalDismissed = { showAudioModal = false },
+        onSwitchAudioToSubtitles = {
+            showAudioModal = false
+            showSubtitleModal = true
+        },
         showAudioDelay = playerController?.supportsAudioDelay == true,
         supportsAssStyleCustomization = playerController?.supportsAssStyleCustomization == true,
         audioDelayMs = audioDelayMs,
@@ -1239,6 +1243,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         onAutoSyncCueSelected = { cue -> applySubtitleAutoSyncCue(cue) },
         onAutoSyncReload = { loadSubtitleAutoSyncCues(force = true) },
         onSubtitleModalDismissed = { showSubtitleModal = false },
+        onSwitchSubtitlesToAudio = {
+            showSubtitleModal = false
+            showAudioModal = true
+        },
         showVideoSettingsModal = showVideoSettingsModal,
         playerSettings = playerSettingsUiState,
         onVideoSettingsChanged = {

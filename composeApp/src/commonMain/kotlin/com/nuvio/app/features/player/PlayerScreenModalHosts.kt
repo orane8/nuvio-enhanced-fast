@@ -26,6 +26,7 @@ internal fun PlayerScreenModalHosts(
     selectedAudioIndex: Int,
     onAudioTrackSelected: (Int) -> Unit,
     onAudioModalDismissed: () -> Unit,
+    onSwitchAudioToSubtitles: () -> Unit,
     showAudioDelay: Boolean,
     audioDelayMs: Int,
     onAudioDelayChanged: (Int) -> Unit,
@@ -61,6 +62,7 @@ internal fun PlayerScreenModalHosts(
     onAutoSyncCueSelected: (SubtitleSyncCue) -> Unit,
     onAutoSyncReload: () -> Unit,
     onSubtitleModalDismissed: () -> Unit,
+    onSwitchSubtitlesToAudio: () -> Unit,
     showVideoSettingsModal: Boolean,
     playerSettings: PlayerSettingsUiState,
     onVideoSettingsChanged: () -> Unit,
@@ -167,6 +169,7 @@ internal fun PlayerScreenModalHosts(
         showNightMode = showNightMode,
         nightMode = nightMode,
         onNightModeChanged = onNightModeChanged,
+        onSwitchToSubtitles = onSwitchAudioToSubtitles,
     )
 
     SubtitleModal(
@@ -193,6 +196,7 @@ internal fun PlayerScreenModalHosts(
         onAutoSyncCueSelected = onAutoSyncCueSelected,
         onAutoSyncReload = onAutoSyncReload,
         onDismiss = onSubtitleModalDismissed,
+        onSwitchToAudio = onSwitchSubtitlesToAudio,
     )
 
     IosVideoSettingsModal(

@@ -77,6 +77,7 @@ fun DetailMetaInfo(
     showOverallRatings: Boolean = true,
     isMdbListActive: Boolean = false,
     ratingOrder: List<String> = emptyList(),
+    compactCredits: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -88,7 +89,7 @@ fun DetailMetaInfo(
         // above Play, so the duplicate row that used to sit below the actions is removed.
 
         AnimatedVisibility(
-            visible = isMdbListActive && meta.externalRatings.isNotEmpty(),
+            visible = !compactCredits && isMdbListActive && meta.externalRatings.isNotEmpty(),
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -107,18 +108,44 @@ fun DetailMetaInfo(
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
             )
         }
-        if (meta.director.isNotEmpty()) {
-            MetaLabelValueRow(
-                label = stringResource(Res.string.details_director),
-                value = meta.director.joinToString(", "),
-            )
-        }
+        if (compactCredits) {
+            // Onyx / Netflix iOS phone: muted "Cast:" / "Director:" lines right under the synopsis.
+            val creditStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp)
+            val creditColor = Color(0xFF8C8C8C)
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                if (meta.cast.isNotEmpty()) {
+                    Text(
+                        text = "Cast: " + meta.cast.take(3).joinToString(", ") { it.name },
+                        style = creditStyle,
+                        color = creditColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (meta.director.isNotEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.details_director) + ": " + meta.director.joinToString(", "),
+                        style = creditStyle,
+                        color = creditColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            if (meta.director.isNotEmpty()) {
+                MetaLabelValueRow(
+                    label = stringResource(Res.string.details_director),
+                    value = meta.director.joinToString(", "),
+                )
+            }
 
-        if (meta.writer.isNotEmpty()) {
-            MetaLabelValueRow(
-                label = stringResource(Res.string.details_writer),
-                value = meta.writer.joinToString(", "),
-            )
+            if (meta.writer.isNotEmpty()) {
+                MetaLabelValueRow(
+                    label = stringResource(Res.string.details_writer),
+                    value = meta.writer.joinToString(", "),
+                )
+            }
         }
 
     }

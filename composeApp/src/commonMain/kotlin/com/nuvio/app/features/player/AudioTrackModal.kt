@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -81,6 +82,7 @@ fun AudioTrackModal(
     showNightMode: Boolean = false,
     nightMode: NightMode = NightMode.OFF,
     onNightModeChanged: (NightMode) -> Unit = {},
+    onSwitchToSubtitles: (() -> Unit)? = null,
 ) {
     PlayerOverlayScaffold(
         visible = visible,
@@ -89,6 +91,14 @@ fun AudioTrackModal(
         contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 28.dp, bottom = 64.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            if (onSwitchToSubtitles != null) {
+                AudioSubtitlesSwitch(
+                    audioSelected = true,
+                    onAudioClick = {},
+                    onSubtitlesClick = onSwitchToSubtitles,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
             val railWidth = minOf(maxWidth, 444.dp)
             val railMaxHeight = (maxHeight - 64.dp).coerceAtLeast(120.dp).coerceAtMost(620.dp)
             val panelMaxHeight = maxHeight
