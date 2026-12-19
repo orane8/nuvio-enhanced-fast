@@ -17,6 +17,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.9.6",
+          "buildVersion": "170",
+          "date": "2026-12-19T03:24:33Z",
+          "localizedDescription": "v1.1.0-beta.9-fast-6: Netflix iOS-style UI fixes.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-fast-6/nuvio-enhanced-1.1.0-beta.9-fast-6.ipa",
+          "size": 90613683,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.0-beta.9.5",
           "buildVersion": "169",
           "date": "2026-12-19T00:45:34Z",
@@ -44,10 +53,10 @@
           "minOSVersion": "16.0"
         }
       ],
-      "version": "1.1.0-beta.9.5",
-      "versionDate": "2026-12-19T00:45:34Z",
-      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-fast-5/nuvio-enhanced-1.1.0-beta.9-fast-5.ipa",
-      "size": 90610019
+      "version": "1.1.0-beta.9.6",
+      "versionDate": "2026-12-19T03:24:33Z",
+      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-fast-6/nuvio-enhanced-1.1.0-beta.9-fast-6.ipa",
+      "size": 90613683
     }
   ],
   "news": []
