@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.download_failed
+import nuvio.composeapp.generated.resources.downloads_enqueue_unsupported_format
 import nuvio.composeapp.generated.resources.downloads_error_finalize_file_failed
 import nuvio.composeapp.generated.resources.downloads_error_open_partial_file_failed
 import nuvio.composeapp.generated.resources.downloads_error_partial_file_not_open
@@ -41,6 +42,10 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSMutableURLRequest
+import platform.Foundation.NSURLRequest
+import platform.Foundation.allHTTPHeaderFields
+import platform.Foundation.mutableCopy
+import com.nuvio.app.features.player.moveUrlCredentialsToHeader
 import platform.Foundation.NSData
 import platform.Foundation.NSURLErrorCancelled
 import platform.Foundation.NSURLErrorDomain
@@ -73,6 +78,44 @@ import platform.posix.fwrite
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+
+/** User-Agent mpv/FFmpeg sends during playback on iOS (Lavf/<libavformat version>). */
+private const val DOWNLOAD_DEFAULT_USER_AGENT = "Lavf/62.12.102"
+
+/**
+ * Stream request headers for a download, plus the URL to request. Credentials embedded in the
+ * URL (`user:pass@host`) become an `Authorization: Basic` header, as the player does. When the
+ * stream does not supply its own User-Agent, the playback User-Agent is used, because many hosts
+ * reject the default iOS CFNetwork/Darwin User-Agent with HTTP 403.
+ */
+private fun downloadRequestTarget(request: DownloadPlatformRequest): Pair<String, Map<String, String>> {
+    val withCredentials = moveUrlCredentialsToHeader(request.sourceUrl, request.sourceHeaders)
+    val headers = LinkedHashMap(withCredentials.headers)
+    if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+        headers["User-Agent"] = DOWNLOAD_DEFAULT_USER_AGENT
+    }
+    return withCredentials.url to headers
+}
+
+/** Re-applies the original request's headers to a redirected request, even across hosts. */
+@OptIn(ExperimentalForeignApi::class)
+private fun redirectedDownloadRequest(task: NSURLSessionTask, newRequest: NSURLRequest): NSURLRequest {
+    val originalFields = task.originalRequest?.allHTTPHeaderFields ?: return newRequest
+    val mutable = newRequest.mutableCopy() as? NSMutableURLRequest ?: return newRequest
+    originalFields.forEach { (rawKey, rawValue) ->
+        val key = rawKey as? String ?: return@forEach
+        val value = rawValue as? String ?: return@forEach
+        if (key.equals("Host", ignoreCase = true)) return@forEach
+        mutable.setValue(value, forHTTPHeaderField = key)
+    }
+    return mutable
+}
+
+/** HLS / DASH manifests are playlists, not video files. */
+private fun isPlaylistContentType(response: NSURLResponse?): Boolean {
+    val mime = (response as? NSHTTPURLResponse)?.MIMEType?.lowercase() ?: return false
+    return "mpegurl" in mime || "dash+xml" in mime
+}
 
 private const val BACKGROUND_SESSION_IDENTIFIER = "com.nuvio.app.downloads"
 private const val DOWNLOAD_RESOURCE_TIMEOUT_SECONDS = 24.0 * 60.0 * 60.0
@@ -537,6 +580,16 @@ private class IosBackgroundDownloadCoordinatorImpl : NSObject(), NSURLSessionDow
 
     override fun URLSession(
         session: NSURLSession,
+        task: NSURLSessionTask,
+        willPerformHTTPRedirection: NSHTTPURLResponse,
+        newRequest: NSURLRequest,
+        completionHandler: (NSURLRequest?) -> Unit,
+    ) {
+        completionHandler(redirectedDownloadRequest(task, newRequest))
+    }
+
+    override fun URLSession(
+        session: NSURLSession,
         downloadTask: NSURLSessionDownloadTask,
         didResumeAtOffset: Long,
         expectedTotalBytes: Long,
@@ -605,6 +658,15 @@ private class IosBackgroundDownloadCoordinatorImpl : NSObject(), NSURLSessionDow
                 finishWithFailure(
                     downloadId,
                     runBlocking { getString(Res.string.network_request_failed_http, statusCode) },
+                )
+                return
+            }
+
+            if (isPlaylistContentType(downloadTask.response)) {
+                runCatching { NSFileManager.defaultManager.removeItemAtPath(didFinishDownloadingToURL.path.orEmpty(), null) }
+                finishWithFailure(
+                    downloadId,
+                    runBlocking { getString(Res.string.downloads_enqueue_unsupported_format) },
                 )
                 return
             }
@@ -715,13 +777,14 @@ private class IosBackgroundDownloadCoordinatorImpl : NSObject(), NSURLSessionDow
     }
 
     private fun buildRequest(request: DownloadPlatformRequest, rangeStart: Long?): NSMutableURLRequest {
+        val (targetUrl, targetHeaders) = downloadRequestTarget(request)
         val nativeRequest = NSMutableURLRequest(
-            uRL = NSURL(string = request.sourceUrl),
+            uRL = NSURL(string = targetUrl),
             cachePolicy = NSURLRequestReloadIgnoringLocalCacheData,
             timeoutInterval = DOWNLOAD_RESOURCE_TIMEOUT_SECONDS,
         )
         nativeRequest.setHTTPMethod("GET")
-        request.sourceHeaders.forEach { (key, value) -> nativeRequest.setValue(value, forHTTPHeaderField = key) }
+        targetHeaders.forEach { (key, value) -> nativeRequest.setValue(value, forHTTPHeaderField = key) }
         if (rangeStart != null && rangeStart > 0L) {
             nativeRequest.setValue("bytes=$rangeStart-", forHTTPHeaderField = "Range")
         }
@@ -962,6 +1025,10 @@ private fun startLegacyDownload(
             if (result.statusCode !in 200..299) {
                 error(getString(Res.string.network_request_failed_http, result.statusCode))
             }
+            if (result.isPlaylist) {
+                removePathIfExists(tempPath)
+                error(getString(Res.string.downloads_enqueue_unsupported_format))
+            }
 
             val isPartialResume = attemptedRangeRequest && result.statusCode == 206 && resumeFromBytes > 0L
             val totalBytes = resolveTotalBytes(
@@ -1046,6 +1113,7 @@ internal data class IosDownloadResult(
     val statusCode: Int,
     val contentRange: String?,
     val contentLength: Long?,
+    val isPlaylist: Boolean = false,
 )
 
 @OptIn(ExperimentalForeignApi::class)
@@ -1077,6 +1145,16 @@ internal class IosDownloadDelegate(
 
     override fun URLSession(
         session: NSURLSession,
+        task: NSURLSessionTask,
+        willPerformHTTPRedirection: NSHTTPURLResponse,
+        newRequest: NSURLRequest,
+        completionHandler: (NSURLRequest?) -> Unit,
+    ) {
+        completionHandler(redirectedDownloadRequest(task, newRequest))
+    }
+
+    override fun URLSession(
+        session: NSURLSession,
         dataTask: NSURLSessionDataTask,
         didReceiveResponse: NSURLResponse,
         completionHandler: (Long) -> Unit,
@@ -1084,7 +1162,7 @@ internal class IosDownloadDelegate(
         val nextResult = didReceiveResponse.toIosDownloadResult()
         result = nextResult
 
-        if (nextResult.statusCode in 200..299) {
+        if (nextResult.statusCode in 200..299 && !nextResult.isPlaylist) {
             val isPartialResume = attemptedRangeRequest && nextResult.statusCode == 206 && resumeFromBytes > 0L
             startingBytesForResponse = if (isPartialResume) resumeFromBytes else 0L
             bytesWrittenForResponse = 0L
@@ -1121,7 +1199,7 @@ internal class IosDownloadDelegate(
 
     private fun writeReceivedData(didReceiveData: NSData) {
         val statusCode = result?.statusCode ?: return
-        if (statusCode !in 200..299 || fileError != null || writingStopped) return
+        if (statusCode !in 200..299 || result?.isPlaylist == true || fileError != null || writingStopped) return
 
         val file = outputFile ?: run {
             fileError = IllegalStateException(runBlocking { getString(Res.string.downloads_error_partial_file_not_open) })
@@ -1213,6 +1291,7 @@ private fun NSURLResponse?.toIosDownloadResult(): IosDownloadResult {
     val httpResponse = this as? NSHTTPURLResponse
     return IosDownloadResult(
         statusCode = httpResponse?.statusCode?.toInt() ?: 200,
+        isPlaylist = isPlaylistContentType(this),
         contentRange = httpResponse?.valueForHTTPHeaderField("Content-Range"),
         contentLength = httpResponse
             ?.valueForHTTPHeaderField("Content-Length")
@@ -1235,14 +1314,15 @@ private suspend fun performLegacyDownloadRequest(
     } else {
         LEGACY_DOWNLOAD_REQUEST_TIMEOUT_SECONDS
     }
+    val (targetUrl, targetHeaders) = downloadRequestTarget(request)
     val nativeRequest = NSMutableURLRequest(
-        uRL = NSURL(string = request.sourceUrl),
+        uRL = NSURL(string = targetUrl),
         cachePolicy = NSURLRequestReloadIgnoringLocalCacheData,
         timeoutInterval = requestTimeoutSeconds,
     )
     nativeRequest.setHTTPMethod("GET")
     nativeRequest.setAllowsCellularAccess(mobileDataAllowed())
-    request.sourceHeaders.forEach { (key, value) ->
+    targetHeaders.forEach { (key, value) ->
         nativeRequest.setValue(value, forHTTPHeaderField = key)
     }
     if (rangeStart != null && rangeStart > 0L) {

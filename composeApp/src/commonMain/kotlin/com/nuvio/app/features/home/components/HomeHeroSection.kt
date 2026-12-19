@@ -82,6 +82,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
+import com.nuvio.app.core.ui.ArtworkResolutionTarget
+import com.nuvio.app.core.ui.highResolutionArtworkUrl
+import androidx.compose.ui.graphics.FilterQuality
+import coil3.size.Size
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -484,8 +489,26 @@ internal fun HomeHeroSection(
                             val isCurrentLayer = layer.page == currentPage
                             key(effectiveArtworkSource, item.type, item.id, artworkUrl) {
                                 val backdropFocus = rememberBackdropFocusState(artworkUrl)
+                                val heroImageContext = LocalPlatformContext.current
+                                // Decode the hero artwork at its native resolution (no decode downscale),
+                                // and fall back to the original URL if the high-res rewrite is unavailable.
+                                val heroImageModel = remember(artworkUrl, heroImageContext) {
+                                    val originalUrl = heroArtworkUrlUnscaled(item, effectiveArtworkSource)
+                                    ImageRequest.Builder(heroImageContext)
+                                        .data(artworkUrl)
+                                        .size(Size.ORIGINAL)
+                                        .apply {
+                                            if (!originalUrl.isNullOrBlank() && originalUrl != artworkUrl) {
+                                                memoryCacheKeyExtras(
+                                                    mapOf(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to originalUrl),
+                                                )
+                                            }
+                                        }
+                                        .build()
+                                }
                                 AsyncImage(
-                                    model = artworkUrl,
+                                    model = heroImageModel,
+                                    filterQuality = FilterQuality.High,
                                     contentDescription = item.name,
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -605,7 +628,7 @@ internal fun HomeHeroSection(
                         val libraryLookup = LocalLibraryMembershipLookup.current
                         val isInMyList = libraryLookup.contains(currentItem.id, currentItem.type)
                         // Poster artwork has its title baked in around the lower-middle of the
-                        // card, so keep the scrim fully transparent down to 0.72 and only darken
+                        // card, so keep the scrim fully transparent down to 0.82 and only darken
                         // the bottom strip behind the genre line and Play / + My List buttons.
                         val cardShowsPosterArtwork =
                             effectiveArtworkSource == HomeHeroArtworkSource.POSTER &&
@@ -613,10 +636,12 @@ internal fun HomeHeroSection(
                                 !(heroTrailerPlaybackSource != null && heroTrailerReady)
                         val cardScrimStops = if (cardShowsPosterArtwork) {
                             arrayOf(
+                                // Start the dark shelf only below the printed poster title (~76-80%),
+                                // right behind the genre line and Play / + My List buttons.
                                 0.0f to Color.Transparent,
-                                0.72f to Color.Transparent,
-                                0.81f to Color.Black.copy(alpha = 0.78f),
-                                0.88f to Color.Black.copy(alpha = 0.97f),
+                                0.82f to Color.Transparent,
+                                0.86f to Color.Black.copy(alpha = 0.72f),
+                                0.90f to Color.Black.copy(alpha = 0.96f),
                                 1.0f to Color.Black,
                             )
                         } else {
@@ -915,10 +940,18 @@ private data class HeroPageLayer(
     val itemIndex: Int,
 )
 
-private fun heroArtworkUrl(item: MetaPreview, source: HomeHeroArtworkSource): String? = when (source) {
+private fun heroArtworkUrlUnscaled(item: MetaPreview, source: HomeHeroArtworkSource): String? = when (source) {
     HomeHeroArtworkSource.POSTER -> item.poster ?: item.banner
     HomeHeroArtworkSource.BACKDROP -> item.banner ?: item.poster
 }
+
+private fun heroArtworkUrl(item: MetaPreview, source: HomeHeroArtworkSource): String? = highResolutionArtworkUrl(
+    when (source) {
+        HomeHeroArtworkSource.POSTER -> item.poster ?: item.banner
+        HomeHeroArtworkSource.BACKDROP -> item.banner ?: item.poster
+    },
+    ArtworkResolutionTarget.HERO,
+)
 
 private fun heroPageOffset(
     pagerState: PagerState,

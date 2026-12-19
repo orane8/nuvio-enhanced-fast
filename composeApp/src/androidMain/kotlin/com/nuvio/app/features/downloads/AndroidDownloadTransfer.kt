@@ -46,6 +46,10 @@ internal suspend fun transferAndroidDownload(
                             !key.equals("Accept-Encoding", true)) header(key, value)
                     }
                     header("Accept-Encoding", "identity")
+                    // Match the playback User-Agent when the stream does not supply one.
+                    if (item.sourceHeaders.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+                        header("User-Agent", "Lavf/62.12.102")
+                    }
                     if (offset > 0L) {
                         header("Range", "bytes=$offset-")
                         validator?.let { header("If-Range", it) }

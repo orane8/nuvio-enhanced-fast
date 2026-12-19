@@ -1,6 +1,8 @@
 package com.nuvio.app.features.home.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -147,10 +149,11 @@ internal fun NetflixHomeTopBar(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                OraneFlixMonogram(modifier = Modifier.size(width = 20.dp, height = 26.dp))
                 Text(
-                    text = netflixForProfileTitle(profileName),
+                    text = ORANEFLIX_HEADER_TITLE,
                     color = NetflixTokens.TextPrimary,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
@@ -589,6 +592,56 @@ internal fun NetflixHeaderIconButton(
             contentDescription = contentDescription,
             tint = NetflixTokens.TextPrimary,
             modifier = Modifier.size(26.dp),
+        )
+    }
+}
+
+internal const val ORANEFLIX_HEADER_TITLE = "OraneFlix"
+
+/**
+ * OraneFlix mark: a bold geometric "O" in Netflix red (#E50914) with a deeper crimson (#B20710)
+ * ribbon fold on the right side for two-tone depth, drawn crisply with Canvas.
+ */
+@Composable
+internal fun OraneFlixMonogram(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = w * 0.30f
+        val inset = stroke / 2f
+        // Deep crimson base ring (shows as the ribbon shadow along the edges).
+        drawOval(
+            color = Color(0xFFB20710),
+            topLeft = Offset(inset * 0.6f, inset * 0.6f),
+            size = Size(w - inset * 1.2f, h - inset * 1.2f),
+            style = Stroke(width = stroke * 1.12f),
+        )
+        // Bright red ring.
+        drawOval(
+            color = Color(0xFFE50914),
+            topLeft = Offset(inset, inset),
+            size = Size(w - stroke, h - stroke),
+            style = Stroke(width = stroke),
+        )
+        // Right-side ribbon fold: a darker crimson band overlapping the right stroke.
+        val foldWidth = stroke * 0.9f
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFB20710), Color(0xFF7A0509), Color(0xFFB20710)),
+            ),
+            topLeft = Offset(w - foldWidth - w * 0.02f, h * 0.20f),
+            size = Size(foldWidth, h * 0.60f),
+            cornerRadius = CornerRadius(foldWidth / 2f, foldWidth / 2f),
+        )
+        // Small bright highlight on the upper-left of the ring.
+        drawArc(
+            color = Color(0xFFFF3B45),
+            startAngle = 190f,
+            sweepAngle = 50f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = Size(w - stroke, h - stroke),
+            style = Stroke(width = stroke * 0.45f),
         )
     }
 }

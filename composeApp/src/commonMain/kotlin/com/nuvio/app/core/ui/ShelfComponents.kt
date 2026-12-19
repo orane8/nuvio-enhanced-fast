@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.ui.graphics.FilterQuality
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.home_view_all
 import nuvio.composeapp.generated.resources.poster_logo_content_description
@@ -176,8 +177,9 @@ fun NuvioPosterCard(
                 val imageModel = remember(imageUrl, fallbackImageUrl, platformContext) {
                     posterImageModel(
                         platformContext = platformContext,
-                        imageUrl = imageUrl,
-                        fallbackImageUrl = fallbackImageUrl.takeIf { hasFallback },
+                        imageUrl = highResolutionArtworkUrl(imageUrl, ArtworkResolutionTarget.POSTER) ?: imageUrl,
+                        fallbackImageUrl = fallbackImageUrl.takeIf { hasFallback }
+                            ?: imageUrl.takeIf { highResolutionArtworkUrl(it, ArtworkResolutionTarget.POSTER) != it },
                     )
                 }
                 AsyncImage(
@@ -185,6 +187,7 @@ fun NuvioPosterCard(
                     contentDescription = title,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
+                    filterQuality = FilterQuality.High,
                 )
             } else {
                 Text(

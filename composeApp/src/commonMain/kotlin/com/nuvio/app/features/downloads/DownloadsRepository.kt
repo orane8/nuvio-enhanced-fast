@@ -8,8 +8,10 @@ import com.nuvio.app.features.p2p.buildP2pMagnetUri
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.core.logging.InAppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
@@ -440,6 +442,28 @@ object DownloadsRepository {
         ensureLoaded()
         val current = _uiState.value.items
         val itemsById = current.associateBy { it.id }
+        val resumable = ids.distinct().mapNotNull { itemsById[it] }.filter { it.isResumable }
+        // A failed download whose link the server refused (HTTP 401/403/404/410) retries with the
+        // next downloadable source instead of requesting the same refused link again.
+        val (refusedFailures, toResume) = resumable.partition { item ->
+            item.status == DownloadStatus.Failed &&
+                item.torrentSource == null &&
+                DownloadSourceFallback.isRefusedSourceFailure(item.errorMessage.orEmpty()) &&
+                (fallbackAttempts[item.id] ?: 0) < DownloadSourceFallback.MAX_FALLBACK_ATTEMPTS
+        }
+        refusedFailures.forEach { item ->
+            fallbackTriedUrls.getOrPut(item.id) { mutableSetOf() }.add(item.sourceUrl.trim())
+            scope.launch {
+                if (!switchToFallbackSource(item.id, allowFailed = true)) requeueDownloads(listOf(item.id))
+            }
+        }
+        if (toResume.isEmpty()) return
+        requeueDownloads(toResume.map { it.id })
+    }
+
+    private fun requeueDownloads(ids: Collection<String>) {
+        val current = _uiState.value.items
+        val itemsById = current.associateBy { it.id }
         val toResume = ids.distinct().mapNotNull { itemsById[it] }.filter { it.isResumable }
         if (toResume.isEmpty()) return
 
@@ -583,6 +607,8 @@ object DownloadsRepository {
             onSuccess = { localFileUri, totalBytes ->
                 scope.launch {
                     dropHandle(item.id)
+                    fallbackAttempts.remove(item.id)
+                    fallbackTriedUrls.remove(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) return@mutateItem current
                         current.copy(
@@ -604,6 +630,16 @@ object DownloadsRepository {
             onFailure = { message ->
                 scope.launch {
                     dropHandle(item.id)
+                    val current = _uiState.value.items.firstOrNull { it.id == item.id }
+                    val canFallback = current != null &&
+                        current.status == DownloadStatus.Downloading &&
+                        current.torrentSource == null &&
+                        DownloadSourceFallback.isRefusedSourceFailure(message) &&
+                        (fallbackAttempts[item.id] ?: 0) < DownloadSourceFallback.MAX_FALLBACK_ATTEMPTS
+                    if (canFallback) {
+                        fallbackTriedUrls.getOrPut(item.id) { mutableSetOf() }.add(current!!.sourceUrl.trim())
+                        if (switchToFallbackSource(item.id, allowFailed = false)) return@launch
+                    }
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) {
                             current
@@ -639,6 +675,62 @@ object DownloadsRepository {
         )
 
         activeHandles[item.id] = handle
+    }
+
+    /** Source URLs already tried for each download, so fallback never repeats a refused link. */
+    private val fallbackTriedUrls = mutableMapOf<String, MutableSet<String>>()
+    private val fallbackAttempts = mutableMapOf<String, Int>()
+    private val fallbackInProgress = mutableSetOf<String>()
+
+    /**
+     * Switches a download whose link was refused to the next downloadable source and restarts it.
+     * Returns false when no other source is available (the caller then fails or retries as before).
+     */
+    private suspend fun switchToFallbackSource(downloadId: String, allowFailed: Boolean): Boolean {
+        if (!fallbackInProgress.add(downloadId)) return true
+        try {
+            val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return false
+            val attempts = fallbackAttempts[downloadId] ?: 0
+            if (attempts >= DownloadSourceFallback.MAX_FALLBACK_ATTEMPTS) return false
+            fallbackAttempts[downloadId] = attempts + 1
+            val tried = fallbackTriedUrls.getOrPut(downloadId) { mutableSetOf() }.also { it.add(item.sourceUrl.trim()) }
+            val next = withContext(Dispatchers.Default) {
+                DownloadSourceFallback.findNextStream(item, tried.toSet())
+            }
+            val nextUrl = next?.playableDirectUrl?.trim()?.takeIf { it.isNotBlank() } ?: return false
+            val latest = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return false
+            val expected = latest.status == DownloadStatus.Downloading ||
+                (allowFailed && latest.status == DownloadStatus.Failed)
+            if (!expected) return true
+            tried.add(nextUrl)
+            DownloadsPlatformDownloader.removePartialFile(latest.fileName)
+            InAppLogger.info(
+                "Downloads/Fallback",
+                "Download $downloadId refused by its source; trying ${next.addonName} (attempt ${attempts + 1})",
+            )
+            mutateItem(downloadId) { current ->
+                current.copy(
+                    sourceUrl = nextUrl,
+                    sourceHeaders = sanitizeRequestHeaders(next.behaviorHints.proxyHeaders?.request),
+                    sourceResponseHeaders = sanitizeResponseHeaders(next.behaviorHints.proxyHeaders?.response),
+                    streamTitle = next.streamLabel,
+                    streamSubtitle = next.streamSubtitle,
+                    providerName = next.addonName,
+                    providerAddonId = next.addonId,
+                    status = DownloadStatus.Queued,
+                    downloadedBytes = 0L,
+                    totalBytes = null,
+                    localFileUri = null,
+                    errorMessage = null,
+                    updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+                )
+            }
+            persist()
+            advanceDownloadQueue()
+            return true
+        } finally {
+            fallbackInProgress.remove(downloadId)
+        }
     }
 
     private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
