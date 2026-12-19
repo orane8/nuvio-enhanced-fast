@@ -13,6 +13,7 @@ import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.mdblist.MdbListMetadataService
 import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ internal data class HomeHeroState(
 internal data class HomeHeroMeta(
     val details: MetaDetails? = null,
     val ratings: List<MetaExternalRating> = emptyList(),
+    val heroArtwork: TmdbMetadataService.TmdbHeroArtwork? = null,
 )
 
 internal object HomeHeroMetaRepository {
@@ -63,8 +65,27 @@ internal object HomeHeroMetaRepository {
         permits: Semaphore,
     ) {
         val key = item.stableKey()
+        val tmdbSettings = TmdbSettingsRepository.snapshot()
+        val tmdbLanguage = tmdbSettings.language.ifBlank { "en-US" }
+        val preferOriginalTitle = tmdbSettings.enabled && tmdbSettings.titleLanguage == TmdbTitleLanguage.ORIGINAL
         coroutineScope {
             val details = async { permits.withPermit { fetchDetails(item) } }
+            val heroArt = async {
+                runCatching {
+                    TmdbMetadataService.fetchHeroArtwork(
+                        id = item.id,
+                        type = item.type,
+                        language = tmdbLanguage,
+                        preferOriginalTitle = preferOriginalTitle,
+                    )
+                }.getOrNull()
+            }
+            launch {
+                val art = heroArt.await()
+                if (art != null) {
+                    update(key) { meta -> meta.copy(heroArtwork = art) }
+                }
+            }
             launch {
                 val ratings = ratingSettings
                     ?.let { settings -> fetchRatings(item, settings) { details.await() } }
@@ -73,6 +94,22 @@ internal object HomeHeroMetaRepository {
             }
             val resolved = details.await() ?: return@coroutineScope
             update(key) { meta -> meta.copy(details = resolved) }
+            if (heroArt.await() == null) {
+                val fallbackImdb = resolved.imdbId?.takeIf { it.isNotBlank() && it != item.id }
+                if (fallbackImdb != null) {
+                    val art = runCatching {
+                        TmdbMetadataService.fetchHeroArtwork(
+                            id = fallbackImdb,
+                            type = item.type,
+                            language = tmdbLanguage,
+                            preferOriginalTitle = preferOriginalTitle,
+                        )
+                    }.getOrNull()
+                    if (art != null) {
+                        update(key) { meta -> meta.copy(heroArtwork = art) }
+                    }
+                }
+            }
         }
     }
 
@@ -121,7 +158,7 @@ internal fun MetaPreview.withHeroMeta(meta: HomeHeroMeta): MetaPreview {
     }
     return copy(
         name = details?.name?.takeIf { useOriginalTitle && it.isNotBlank() } ?: name,
-        logo = details?.logo?.takeIf { it.isNotBlank() } ?: logo,
+        logo = meta.heroArtwork?.logoUrl ?: details?.logo?.takeIf { it.isNotBlank() } ?: logo,
         genres = details?.genres?.takeIf { it.isNotEmpty() } ?: genres,
         imdbRating = details?.imdbRating?.takeIf { it.isNotBlank() } ?: imdbRating,
         runtime = details?.runtime?.takeIf { it.isNotBlank() } ?: runtime,
@@ -129,6 +166,9 @@ internal fun MetaPreview.withHeroMeta(meta: HomeHeroMeta): MetaPreview {
         ageRating = details?.ageRating?.takeIf { it.isNotBlank() } ?: ageRating,
         language = details?.language?.takeIf { it.isNotBlank() } ?: language,
         externalRatings = meta.ratings,
+        heroPosterUrl = meta.heroArtwork?.textlessPosterUrl ?: heroPosterUrl,
+        heroBackdropUrl = meta.heroArtwork?.backdropUrl ?: details?.background?.takeIf { it.isNotBlank() } ?: heroBackdropUrl,
+        heroLogoUrl = meta.heroArtwork?.logoUrl ?: details?.logo?.takeIf { it.isNotBlank() } ?: heroLogoUrl,
     )
 }
 

@@ -118,24 +118,24 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist"
           ls -la "$app/$exe"
-          cp "$ipa" "nuvio-enhanced-1.1.0-beta.9-fast-8.ipa"
+          cp "$ipa" "nuvio-enhanced-1.1.0-beta.9-fast-9.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v7
         with:
-          name: NuvioEnhanced-1.1.0-beta.9-fast-8
-          path: nuvio-enhanced-1.1.0-beta.9-fast-8.ipa
+          name: NuvioEnhanced-1.1.0-beta.9-fast-9
+          path: nuvio-enhanced-1.1.0-beta.9-fast-9.ipa
           if-no-files-found: error
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v1.1.0-beta.9-fast-8
+          tag=v1.1.0-beta.9-fast-9
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" nuvio-enhanced-1.1.0-beta.9-fast-8.ipa --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$tag" nuvio-enhanced-1.1.0-beta.9-fast-9.ipa --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$tag" nuvio-enhanced-1.1.0-beta.9-fast-8.ipa --repo "$GITHUB_REPOSITORY" \
+            gh release create "$tag" nuvio-enhanced-1.1.0-beta.9-fast-9.ipa --repo "$GITHUB_REPOSITORY" \
               --title "Nuvio Enhanced 1.1.0-beta.9 Fast (Netflix UI)" \
               --notes "Netflix iOS-style UI redesign (For [Name] header, top-right Search & Downloads, ambient hero card, 3-tab Home | Live TV | My Nuvio bar, Top 10 row, Netflix Detail/Episodes + Stream Picker) plus backend sign-in config and performance optimizations. Unsigned IPA; sideload with your own signing." \
               --prerelease
@@ -147,8 +147,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=v1.1.0-beta.9-fast-8
-          ipa="nuvio-enhanced-1.1.0-beta.9-fast-8.ipa"
+          tag=v1.1.0-beta.9-fast-9
+          ipa="nuvio-enhanced-1.1.0-beta.9-fast-9.ipa"
           size="$(stat -f%z "$ipa")"
           plist="$(ls -d /tmp/ipa-check/Payload/*.app)/Info.plist"
           version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"

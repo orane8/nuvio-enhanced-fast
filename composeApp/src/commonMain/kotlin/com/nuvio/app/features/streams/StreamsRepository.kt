@@ -396,8 +396,14 @@ object StreamsRepository {
             fun settleAutoPlay(evaluation: StreamAutoPlayEvaluation) {
                 if (autoSelectTriggered) return
                 autoSelectTriggered = true
+                val rankedCandidates = if (evaluation.readyStreams.isNotEmpty()) {
+                    HttpStreamSpeedProber.rankWithProbes(evaluation.readyStreams)
+                } else {
+                    listOfNotNull(evaluation.stream).let { HttpStreamSpeedProber.rankWithProbes(it) }
+                }
+                val chosen = rankedCandidates.firstOrNull() ?: evaluation.stream
                 _uiState.update { current ->
-                    if (evaluation.stream == null) {
+                    if (chosen == null) {
                         current.copy(
                             autoPlayStream = null,
                             autoPlayCandidates = emptyList(),
@@ -406,8 +412,8 @@ object StreamsRepository {
                         )
                     } else {
                         current.copy(
-                            autoPlayStream = evaluation.stream,
-                            autoPlayCandidates = evaluation.readyStreams,
+                            autoPlayStream = chosen,
+                            autoPlayCandidates = rankedCandidates,
                         )
                     }
                 }
@@ -585,6 +591,7 @@ object StreamsRepository {
                 when (completion) {
                     is StreamLoadCompletion.Addon -> {
                         val result = completion.group
+                        HttpStreamSpeedProber.probeInBackground(result.streams)
                         publishAddonGroup(presentStreamGroup(result))
                     }
 
@@ -671,6 +678,72 @@ object StreamsRepository {
                 "Finished loading streams type=$type id=$videoId groups=${_uiState.value.groups.size} streams=${_uiState.value.groups.sumOf { it.streams.size }}",
             )
             timeoutJob?.cancel()
+        }
+    }
+
+    private var prefetchJob: Job? = null
+    private var lastPrefetchKey: String? = null
+
+    /**
+     * Silently warms [StreamSearchSessions] and probes top HTTP stream hosts in the background
+     * while the user is viewing a Detail screen so tapping Play starts near-instantly.
+     */
+    fun prefetchStreams(
+        type: String,
+        videoId: String,
+        season: Int? = null,
+        episode: Int? = null,
+    ) {
+        if (videoId.isBlank() || ServerStreams.isNativeRequest(videoId)) return
+        val key = "$type::$videoId::${season ?: -1}::${episode ?: -1}::${ProfileRepository.activeProfileId}"
+        if (lastPrefetchKey == key && prefetchJob?.isActive == true) return
+        lastPrefetchKey = key
+        prefetchJob?.cancel()
+        prefetchJob = scope.launch {
+            runCatching {
+                val installedAddons = AddonRepository.uiState.value.addons.enabledAddons()
+                val streamAddons = installedAddons.mapNotNull { addon ->
+                    val manifest = addon.manifest ?: return@mapNotNull null
+                    if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
+                    InstalledStreamAddonTarget(
+                        addonName = addon.displayTitle.ifBlank { manifest.name },
+                        addonId = addon.streamAddonInstanceId(manifest.id),
+                        manifest = manifest,
+                        manifestUrl = addon.manifestUrl,
+                    )
+                }
+                val pluginUiState = PluginRepository.uiState.value
+                val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled) {
+                    PluginRepository.getEnabledScrapersForType(type)
+                } else {
+                    emptyList()
+                }
+                val pluginProviderGroups = pluginScrapers.toPluginProviderGroups(
+                    repositories = pluginUiState.repositories,
+                    groupByRepository = pluginUiState.groupStreamsByRepository,
+                )
+                if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty()) return@launch
+                val targets = StreamSearchTargets(
+                    type = type,
+                    videoId = videoId,
+                    season = season,
+                    episode = episode,
+                    streamAddons = streamAddons,
+                    serverSources = emptyList(),
+                    pluginProviderGroups = pluginProviderGroups,
+                    usenetSource = null,
+                )
+                StreamSearchSessions.search(
+                    profileId = ProfileRepository.activeProfileId,
+                    targets = targets,
+                    forceRefresh = false,
+                ).collect { completion ->
+                    when (completion) {
+                        is StreamLoadCompletion.Addon -> HttpStreamSpeedProber.probeInBackground(completion.group.streams)
+                        is StreamLoadCompletion.PluginScraper -> HttpStreamSpeedProber.probeInBackground(completion.streams)
+                    }
+                }
+            }
         }
     }
 

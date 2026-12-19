@@ -553,8 +553,11 @@ final class MPVPlayerViewController: UIViewController {
     private var throttledLogEntries: [String: ThrottledLogEntry] = [:]
 
     var audioTracks: [TrackInfo] = []
-    static let baseDemuxerLavfOptions = "protocol_whitelist=[file,crypto,data,http,https,tcp,tls]"
+    static let baseDemuxerLavfOptions = "protocol_whitelist=[file,crypto,data,http,https,tcp,tls],reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5"
+    private static let httpReconnectLavfOptions = "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5"
     var demuxerLavfOptions = MPVPlayerViewController.baseDemuxerLavfOptions
+    private var activeRequestUsesFastProbe = false
+    private var fastProbeRetryAttempted = false
     private(set) var tracksGeneration: Int64 = 0
     var subtitleTracks: [TrackInfo] = []
     var isPlayerLoading: Bool = true
@@ -981,7 +984,7 @@ final class MPVPlayerViewController: UIViewController {
         }, UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque()))
     }
 
-    private static let demuxerMaxBytes = 64 * 1024 * 1024
+    private static let demuxerMaxBytes = 140 * 1024 * 1024
 
     private static let demuxerMaxBackBytes = 32 * 1024 * 1024
 
@@ -1264,23 +1267,47 @@ final class MPVPlayerViewController: UIViewController {
         cancelPendingDeviceLossResume()
         hasGivenUpOnDeviceLossRecovery = false
         deviceLossRecoveryAttempts = 0
-        startLoad(request)
+        fastProbeRetryAttempted = false
+        startLoad(request, useFastProbe: true)
     }
 
-    private func startLoad(_ request: PendingLoadRequest) {
+    private static func isNetworkHttpUrl(_ urlString: String) -> Bool {
+        let lower = urlString.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return lower.hasPrefix("http://") || lower.hasPrefix("https://")
+    }
+
+    private static func mergedDemuxerLavfOptions(for urlString: String, requested: String) -> String {
+        let trimmed = requested.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return baseDemuxerLavfOptions
+        }
+        if isNetworkHttpUrl(urlString) && !trimmed.contains("reconnect=") {
+            return "\(trimmed),\(httpReconnectLavfOptions)"
+        }
+        return trimmed
+    }
+
+    private func startLoad(_ request: PendingLoadRequest, useFastProbe: Bool = true) {
         guard mpv != nil else { return }
         layoutPlayerSurfaces()
         clearPlaybackError()
         let sanitizedHeaders = sanitizeRequestHeaders(request.requestHeaders)
+        let isHttp = Self.isNetworkHttpUrl(request.urlString)
+        let isHls = request.urlString.lowercased().contains(".m3u8")
+        let applyFastProbe = useFastProbe && isHttp
+        activeRequestUsesFastProbe = applyFastProbe
         InAppLogBridge.shared.info(
             tag: "MPV/iOS",
-            message: "loadfile url=\(redactedPlaybackUrlForLogs(request.urlString)) audio=\(!(request.audioUrl ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) subtitles=\(request.subtitles.count) headers=\(sanitizedHeaders.keys.sorted().joined(separator: ","))"
+            message: "loadfile url=\(redactedPlaybackUrlForLogs(request.urlString)) fastProbe=\(applyFastProbe) hls=\(isHls) audio=\(!(request.audioUrl ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) subtitles=\(request.subtitles.count) headers=\(sanitizedHeaders.keys.sorted().joined(separator: ","))"
         )
         activeRequestHeaders = sanitizedHeaders
         applyRequestHeaders(sanitizedHeaders)
+        setStringProperty("demuxer-lavf-probesize", applyFastProbe ? "1572864" : "0")
+        setStringProperty("demuxer-lavf-analyzeduration", applyFastProbe ? "1.5" : "0")
+        setStringProperty("hls-bitrate", isHls ? "min" : "max")
         setStringProperty(
             "demuxer-lavf-o",
-            request.lavfOptions.isEmpty ? MPVPlayerViewController.baseDemuxerLavfOptions : request.lavfOptions
+            Self.mergedDemuxerLavfOptions(for: request.urlString, requested: request.lavfOptions)
         )
         isPlayerLoading = true
         isPlayerEnded = false
@@ -1304,7 +1331,7 @@ final class MPVPlayerViewController: UIViewController {
         if bounds.width >= bounds.height { return true }
 
         let age = ProcessInfo.processInfo.systemUptime - queuedAtUptime
-        return age >= 0.9
+        return age >= 0.08
     }
 
     private func schedulePendingLoadRetry() {
@@ -2932,6 +2959,9 @@ final class MPVPlayerViewController: UIViewController {
                     }
                 case MPV_EVENT_PLAYBACK_RESTART:
                     DispatchQueue.main.async {
+                        if !self.getFlag("paused-for-cache") {
+                            self.isPlayerLoading = false
+                        }
                         self.applySoftwareDecodeMemoryLimitsIfNeeded()
                         self.updateState()
                         if !self.isEmbeddedPreviewMode {
@@ -2944,10 +2974,23 @@ final class MPVPlayerViewController: UIViewController {
                         let endFile = UnsafePointer<mpv_event_end_file>(OpaquePointer(data)).pointee
                         if endFile.reason == MPV_END_FILE_REASON_ERROR {
                             let errorText = String(cString: mpv_error_string(endFile.error))
-                            DispatchQueue.main.async { self.cancelPendingDeviceLossResume() }
-                            self.setPlaybackError("[mpv] \(errorText)")
-                            InAppLogBridge.shared.error(tag: "MPV/iOS", message: "End file error: \(errorText)")
-                            print("[MPV] End file error: \(errorText)")
+                            DispatchQueue.main.async {
+                                if !self.isFileLoaded && self.activeRequestUsesFastProbe && !self.fastProbeRetryAttempted,
+                                   let retryRequest = self.lastLoadRequest,
+                                   !self.isPlayerDestroyed {
+                                    self.fastProbeRetryAttempted = true
+                                    InAppLogBridge.shared.info(
+                                        tag: "MPV/iOS",
+                                        message: "Fast probe failed before file load (\(errorText)); retrying with default probe"
+                                    )
+                                    self.startLoad(retryRequest, useFastProbe: false)
+                                } else {
+                                    self.cancelPendingDeviceLossResume()
+                                    self.setPlaybackError("[mpv] \(errorText)")
+                                    InAppLogBridge.shared.error(tag: "MPV/iOS", message: "End file error: \(errorText)")
+                                    print("[MPV] End file error: \(errorText)")
+                                }
+                            }
                         }
                     }
                 case MPV_EVENT_SHUTDOWN:

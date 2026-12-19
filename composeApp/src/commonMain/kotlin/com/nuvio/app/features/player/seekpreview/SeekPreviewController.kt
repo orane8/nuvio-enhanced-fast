@@ -103,6 +103,11 @@ internal class SeekPreviewController(
 
     @Volatile
     var playbackBuffering = false
+    var playbackActive: Boolean = false
+        set(value) {
+            field = value
+            fullSet?.playbackActive = value
+        }
 
     /** The whole movie's pictures, made in the background (iPhone). */
     private val fullSet: SeekPreviewFullSet? = if (SeekPreviewDisk.supported) {

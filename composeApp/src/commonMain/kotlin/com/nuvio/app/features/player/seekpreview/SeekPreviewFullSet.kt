@@ -143,6 +143,7 @@ internal class SeekPreviewFullSet(
 
     @Volatile
     var appActive = true
+    var playbackActive = false
 
     @Volatile
     private var closed = false
@@ -478,6 +479,8 @@ internal class SeekPreviewFullSet(
         seekPreviewLowPowerMode() -> "Low Power Mode"
         seekPreviewBatteryLow() -> "battery below 20% (not charging)"
         seekPreviewThermalLevel() >= 3 -> "the phone is very hot"
+        !local && playbackActive && !isScrubbing() ->
+            "paused while remote HTTP stream is actively playing"
         !local && !seekPreviewOnWifiOrCable() && !PlayerSettingsRepository.uiState.value.seekPreviewMobileDataEnabled ->
             "on mobile data (\"Seek-bar previews on mobile data\" is off)"
         else -> null

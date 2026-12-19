@@ -185,10 +185,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         val shouldInspectHls = activeTorrentInfoHash == null &&
             activeSourceAudioUrl == null &&
             activeSourceUrl.contains(".m3u8", ignoreCase = true)
-        val waitForQuality = shouldInspectHls && !isLiveTvPlayback
-        activePlaybackSourceUrl = if (waitForQuality) null else activeSourceUrl
+        // Start playback immediately on the HLS master URL; inspect variants in parallel (5s cap)
+        // so slow/redirected playlists never block the first frame behind a 60s HTTP fetch.
+        activePlaybackSourceUrl = activeSourceUrl
         playerQualityState = PlayerQualitySelectionState(
-            isLoading = waitForQuality,
+            isLoading = shouldInspectHls,
             sourceUrl = activeSourceUrl,
         )
         InAppLogger.debug(
@@ -200,10 +201,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
         if (shouldInspectHls) {
             val resolved = runCatching {
-                PlayerQualityResolver.resolve(
-                    sourceUrl = resolvingSourceUrl,
-                    requestHeaders = resolvingHeaders,
-                )
+                kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                    PlayerQualityResolver.resolve(
+                        sourceUrl = resolvingSourceUrl,
+                        requestHeaders = resolvingHeaders,
+                    )
+                } ?: PlayerQualitySelectionState(sourceUrl = resolvingSourceUrl)
             }.getOrElse { error ->
                 InAppLogger.warn(
                     "Player/Quality",
@@ -231,8 +234,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 playerQualityState = resolved.copy(recommendedVariantId = null)
                 if (selectedPlayerQualityId == null) activePlaybackSourceUrl = resolvingSourceUrl
             } else {
+                // Keep activePlaybackSourceUrl on the already-started master playlist so playback
+                // doesn't restart mid-startup; the user can still pick any variant from Quality.
                 playerQualityState = resolved
-                activePlaybackSourceUrl = resolved.playbackUrlFor(null) ?: resolvingSourceUrl
             }
             InAppLogger.info(
                 "Player/Quality",
@@ -340,7 +344,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             trackersPrepared = true
         }
 
-        if (playerSurfaceSourceUrl != null && trackersPrepared) {
+        if (playerSurfaceSourceUrl != null) {
             key(playbackKey) {
                 val active = remember { mutableStateOf(true) }
                 DisposableEffect(Unit) {
@@ -560,6 +564,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     }
     LaunchedEffect(seekPreview, playbackSnapshot.isLoading) {
         seekPreview?.playbackBuffering = playbackSnapshot.isLoading
+    }
+    LaunchedEffect(seekPreview, playbackSnapshot.isPlaying) {
+        seekPreview?.playbackActive = playbackSnapshot.isPlaying
     }
     val userRatingTarget = currentUserRatingTarget()
     val canRate = rememberCanRate(userRatingTarget)

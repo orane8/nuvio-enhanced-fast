@@ -23,6 +23,34 @@ internal fun List<TmdbImage>.selectBestLocalizedImagePath(normalizedLanguage: St
     ).firstOrNull()?.filePath?.trim()
 }
 
+internal fun List<TmdbImage>.selectTextlessPosterPath(): String? =
+    filter { !it.filePath.isNullOrBlank() && it.iso6391.isNullOrBlank() }
+        .sortedWith(
+            compareByDescending<TmdbImage> { it.width >= 1000 }
+                .thenByDescending { it.voteCount >= 3 }
+                .thenByDescending { it.voteAverage }
+                .thenByDescending { it.voteCount }
+                .thenByDescending { it.width },
+        )
+        .firstOrNull()
+        ?.filePath
+        ?.trim()
+
+internal fun List<TmdbImage>.selectCleanBackdropPath(normalizedLanguage: String): String? {
+    val textless = filter { !it.filePath.isNullOrBlank() && it.iso6391.isNullOrBlank() }
+        .sortedWith(
+            compareByDescending<TmdbImage> { it.width >= 1280 }
+                .thenByDescending { it.voteCount >= 3 }
+                .thenByDescending { it.voteAverage }
+                .thenByDescending { it.voteCount }
+                .thenByDescending { it.width },
+        )
+        .firstOrNull()
+        ?.filePath
+        ?.trim()
+    return textless ?: selectBestLocalizedImagePath(normalizedLanguage)
+}
+
 internal fun List<TmdbImage>.selectTitleLogoPath(
     normalizedLanguage: String,
     originalLanguage: String?,
@@ -45,10 +73,17 @@ internal fun List<TmdbImage>.selectTitleLogoPath(
             else -> null
         }
     }
-    return asSequence()
-        .filter { !it.filePath.isNullOrBlank() }
+    return filter { !it.filePath.isNullOrBlank() }
         .mapNotNull { image -> rank(image)?.let { image to it } }
-        .minByOrNull { it.second }
+        .sortedWith(
+            compareBy<Pair<TmdbImage, Int>> { it.second }
+                .thenByDescending { it.first.filePath?.endsWith(".png", ignoreCase = true) == true }
+                .thenByDescending { it.first.width >= 800 }
+                .thenByDescending { it.first.voteAverage }
+                .thenByDescending { it.first.voteCount }
+                .thenByDescending { it.first.width },
+        )
+        .firstOrNull()
         ?.first
         ?.filePath
         ?.trim()
@@ -71,4 +106,7 @@ internal data class TmdbImage(
     @SerialName("file_path") val filePath: String? = null,
     @SerialName("iso_639_1") val iso6391: String? = null,
     @SerialName("iso_3166_1") val iso31661: String? = null,
+    @SerialName("vote_average") val voteAverage: Double = 0.0,
+    @SerialName("vote_count") val voteCount: Int = 0,
+    @SerialName("width") val width: Int = 0,
 )

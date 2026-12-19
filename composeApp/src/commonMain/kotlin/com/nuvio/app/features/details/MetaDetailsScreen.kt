@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.features.streams.StreamsRepository
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -599,6 +601,23 @@ fun MetaDetailsScreen(
                 LaunchedEffect(meta.id, meta.type, watchProgressUiState.hasLoadedRemoteProgress) {
                     if (meta.type.isEpisodicType()) {
                         WatchProgressRepository.refreshEpisodeProgress(meta.id)
+                    }
+                }
+                LaunchedEffect(meta.id, meta.type, meta.defaultVideoId, meta.videos.size) {
+                    kotlinx.coroutines.delay(250L)
+                    if (!meta.type.isEpisodicType()) {
+                        val videoId = meta.defaultVideoId?.takeIf { it.isNotBlank() } ?: meta.id
+                        StreamsRepository.prefetchStreams(type = meta.type, videoId = videoId)
+                    } else {
+                        val firstEp = meta.videos.firstOrNull { (it.season ?: 0) > 0 } ?: meta.videos.firstOrNull()
+                        if (firstEp != null) {
+                            StreamsRepository.prefetchStreams(
+                                type = meta.type,
+                                videoId = firstEp.id,
+                                season = firstEp.season,
+                                episode = firstEp.episode,
+                            )
+                        }
                     }
                 }
                 LaunchedEffect(

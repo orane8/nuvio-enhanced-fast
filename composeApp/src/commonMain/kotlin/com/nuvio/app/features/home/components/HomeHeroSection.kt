@@ -68,6 +68,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -390,9 +395,15 @@ internal fun HomeHeroSection(
                     .distinct()
                 val imageLoader = SingletonImageLoader.get(platformContext)
                 neighbours.forEach { item ->
-                    listOfNotNull(heroArtworkUrl(item, effectiveArtworkSource), item.logo?.takeIf { it.isNotBlank() })
+                    val resolved = resolveHeroArtwork(item, effectiveArtworkSource)
+                    listOfNotNull(resolved.primaryUrl, resolved.logoUrl)
                         .forEach { url ->
-                            imageLoader.enqueue(ImageRequest.Builder(platformContext).data(url).build())
+                            imageLoader.enqueue(
+                                ImageRequest.Builder(platformContext)
+                                    .data(url)
+                                    .size(Size.ORIGINAL)
+                                    .build(),
+                            )
                         }
                 }
                 neighbours.forEach { item ->
@@ -627,17 +638,15 @@ internal fun HomeHeroSection(
                     if (isCardStyle) {
                         val libraryLookup = LocalLibraryMembershipLookup.current
                         val isInMyList = libraryLookup.contains(currentItem.id, currentItem.type)
-                        // Poster artwork has its title baked in around the lower-middle of the
-                        // card, so keep the scrim fully transparent down to 0.82 and only darken
-                        // the bottom strip behind the genre line and Play / + My List buttons.
-                        val cardShowsPosterArtwork =
-                            effectiveArtworkSource == HomeHeroArtworkSource.POSTER &&
-                                !currentItem.poster.isNullOrBlank() &&
-                                !(heroTrailerPlaybackSource != null && heroTrailerReady)
-                        val cardScrimStops = if (cardShowsPosterArtwork) {
+                        val currentHeroArtwork = remember(currentItem, effectiveArtworkSource) {
+                            resolveHeroArtwork(currentItem, effectiveArtworkSource)
+                        }
+                        val trailerActive = heroTrailerPlaybackSource != null && heroTrailerReady
+                        // Only treat the card as having a baked-in title when we fell back to a
+                        // titled poster (no clean TMDB textless poster or backdrop available).
+                        val cardHasBakedInTitle = !currentHeroArtwork.isCleanArtwork && !trailerActive
+                        val cardScrimStops = if (cardHasBakedInTitle) {
                             arrayOf(
-                                // Start the dark shelf only below the printed poster title (~76-80%),
-                                // right behind the genre line and Play / + My List buttons.
                                 0.0f to Color.Transparent,
                                 0.82f to Color.Transparent,
                                 0.86f to Color.Black.copy(alpha = 0.72f),
@@ -647,9 +656,10 @@ internal fun HomeHeroSection(
                         } else {
                             arrayOf(
                                 0.0f to Color.Transparent,
-                                0.40f to Color.Transparent,
-                                0.66f to Color.Black.copy(alpha = 0.72f),
-                                0.84f to Color.Black.copy(alpha = 0.97f),
+                                0.56f to Color.Transparent,
+                                0.72f to Color.Black.copy(alpha = 0.45f),
+                                0.85f to Color.Black.copy(alpha = 0.88f),
+                                0.94f to Color.Black.copy(alpha = 0.97f),
                                 1.0f to Color.Black,
                             )
                         }
@@ -672,38 +682,65 @@ internal fun HomeHeroSection(
                                 .padding(horizontal = 16.dp, vertical = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            val heroLogoUrl = currentItem.logo?.takeIf { it.isNotBlank() }
+                            val heroLogoUrl = currentHeroArtwork.logoUrl
                             var heroLogoFailed by remember(currentItem.id, heroLogoUrl) { mutableStateOf(false) }
-                            // Poster artwork (RPDB/TMDB) already has the title baked in, so only
-                            // overlay the logo/title when the card is not showing that poster
-                            // (no poster available, wide backdrop card, or a trailer is playing).
-                            val heroShowsPosterArtwork =
-                                effectiveArtworkSource == HomeHeroArtworkSource.POSTER &&
-                                    !currentItem.poster.isNullOrBlank() &&
-                                    !(heroTrailerPlaybackSource != null && heroTrailerReady)
-                            if (!heroShowsPosterArtwork) {
+                            val logoContext = LocalPlatformContext.current
+                            val shouldOverlayTitle = !cardHasBakedInTitle
+                            if (shouldOverlayTitle) {
                                 if (heroLogoUrl != null && !heroLogoFailed) {
-                                    AsyncImage(
-                                        model = heroLogoUrl,
-                                        contentDescription = currentItem.name,
+                                    val logoRequest = remember(heroLogoUrl, logoContext) {
+                                        ImageRequest.Builder(logoContext)
+                                            .data(heroLogoUrl)
+                                            .size(Size.ORIGINAL)
+                                            .build()
+                                    }
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxWidth(0.72f)
-                                            .height(64.dp),
-                                        contentScale = ContentScale.Fit,
-                                        onError = { heroLogoFailed = true },
-                                    )
+                                            .fillMaxWidth(0.74f)
+                                            .heightIn(min = 44.dp, max = 96.dp),
+                                        contentAlignment = Alignment.BottomCenter,
+                                    ) {
+                                        AsyncImage(
+                                            model = logoRequest,
+                                            contentDescription = null,
+                                            filterQuality = FilterQuality.High,
+                                            colorFilter = ColorFilter.tint(Color.Black),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 44.dp, max = 96.dp)
+                                                .offset(y = 2.dp)
+                                                .graphicsLayer { alpha = 0.55f },
+                                            contentScale = ContentScale.Fit,
+                                        )
+                                        AsyncImage(
+                                            model = logoRequest,
+                                            contentDescription = currentItem.name,
+                                            filterQuality = FilterQuality.High,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 44.dp, max = 96.dp),
+                                            contentScale = ContentScale.Fit,
+                                            onError = { heroLogoFailed = true },
+                                        )
+                                    }
                                 } else {
                                     Text(
                                         text = currentItem.name,
                                         color = Color.White,
-                                        style = MaterialTheme.typography.headlineMedium,
+                                        style = MaterialTheme.typography.headlineMedium.copy(
+                                            shadow = Shadow(
+                                                color = Color.Black.copy(alpha = 0.85f),
+                                                offset = Offset(0f, 3f),
+                                                blurRadius = 10f,
+                                            ),
+                                        ),
                                         fontWeight = FontWeight.Black,
                                         textAlign = TextAlign.Center,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
                             }
 
                             val genreLine = remember(currentItem) {
@@ -940,18 +977,81 @@ private data class HeroPageLayer(
     val itemIndex: Int,
 )
 
-private fun heroArtworkUrlUnscaled(item: MetaPreview, source: HomeHeroArtworkSource): String? = when (source) {
-    HomeHeroArtworkSource.POSTER -> item.poster ?: item.banner
-    HomeHeroArtworkSource.BACKDROP -> item.banner ?: item.poster
+private data class HeroResolvedArtwork(
+    val primaryUrl: String?,
+    val fallbackUrl: String?,
+    val isCleanArtwork: Boolean,
+    val logoUrl: String?,
+)
+
+private fun resolveHeroArtwork(item: MetaPreview, source: HomeHeroArtworkSource): HeroResolvedArtwork {
+    val imdbId = item.id.trim().takeIf { it.startsWith("tt", ignoreCase = true) && it.length > 3 }
+    val metahubBackdrop = imdbId?.let { "https://images.metahub.space/background/large/$it/img" }
+    val metahubPoster = imdbId?.let { "https://images.metahub.space/poster/original/$it/img" }
+    val metahubLogo = imdbId?.let { "https://images.metahub.space/logo/medium/$it/img" }
+
+    val cleanTextlessPoster = item.heroPosterUrl?.takeIf { it.isNotBlank() }
+    val cleanBackdrop = item.heroBackdropUrl?.takeIf { it.isNotBlank() }
+        ?: highResolutionArtworkUrl(item.banner, ArtworkResolutionTarget.HERO)
+        ?: metahubBackdrop
+    val fallbackPoster = highResolutionArtworkUrl(
+        item.rawPosterUrl?.takeIf { it.isNotBlank() } ?: metahubPoster ?: item.poster,
+        ArtworkResolutionTarget.HERO,
+    )
+    val logoUrl = highResolutionArtworkUrl(
+        item.heroLogoUrl?.takeIf { it.isNotBlank() } ?: item.logo?.takeIf { it.isNotBlank() },
+        ArtworkResolutionTarget.HERO,
+    ) ?: metahubLogo
+
+    return when (source) {
+        HomeHeroArtworkSource.POSTER -> when {
+            cleanTextlessPoster != null -> HeroResolvedArtwork(
+                primaryUrl = cleanTextlessPoster,
+                fallbackUrl = cleanBackdrop ?: fallbackPoster,
+                isCleanArtwork = true,
+                logoUrl = logoUrl,
+            )
+            cleanBackdrop != null -> HeroResolvedArtwork(
+                primaryUrl = cleanBackdrop,
+                fallbackUrl = fallbackPoster,
+                isCleanArtwork = true,
+                logoUrl = logoUrl,
+            )
+            else -> HeroResolvedArtwork(
+                primaryUrl = fallbackPoster,
+                fallbackUrl = item.poster,
+                isCleanArtwork = false,
+                logoUrl = logoUrl,
+            )
+        }
+        HomeHeroArtworkSource.BACKDROP -> when {
+            cleanBackdrop != null -> HeroResolvedArtwork(
+                primaryUrl = cleanBackdrop,
+                fallbackUrl = cleanTextlessPoster ?: fallbackPoster,
+                isCleanArtwork = true,
+                logoUrl = logoUrl,
+            )
+            cleanTextlessPoster != null -> HeroResolvedArtwork(
+                primaryUrl = cleanTextlessPoster,
+                fallbackUrl = fallbackPoster,
+                isCleanArtwork = true,
+                logoUrl = logoUrl,
+            )
+            else -> HeroResolvedArtwork(
+                primaryUrl = fallbackPoster,
+                fallbackUrl = item.poster,
+                isCleanArtwork = false,
+                logoUrl = logoUrl,
+            )
+        }
+    }
 }
 
-private fun heroArtworkUrl(item: MetaPreview, source: HomeHeroArtworkSource): String? = highResolutionArtworkUrl(
-    when (source) {
-        HomeHeroArtworkSource.POSTER -> item.poster ?: item.banner
-        HomeHeroArtworkSource.BACKDROP -> item.banner ?: item.poster
-    },
-    ArtworkResolutionTarget.HERO,
-)
+private fun heroArtworkUrlUnscaled(item: MetaPreview, source: HomeHeroArtworkSource): String? =
+    resolveHeroArtwork(item, source).fallbackUrl
+
+private fun heroArtworkUrl(item: MetaPreview, source: HomeHeroArtworkSource): String? =
+    resolveHeroArtwork(item, source).primaryUrl
 
 private fun heroPageOffset(
     pagerState: PagerState,

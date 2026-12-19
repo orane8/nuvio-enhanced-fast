@@ -646,7 +646,7 @@ actual fun PlatformPlayerSurface(
                 }
                 latestOnError.value(errorMessage)
             }
-            delay(250L)
+            delay(if (snapshot.isLoading || snapshot.isOpening) 40L else 250L)
         }
     }
 

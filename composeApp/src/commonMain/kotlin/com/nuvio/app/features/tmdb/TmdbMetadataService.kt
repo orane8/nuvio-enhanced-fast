@@ -58,9 +58,57 @@ object TmdbMetadataService {
     private val entityBrowseCache = mutableMapOf<String, TmdbEntityBrowseData>()
     private val entityHeaderCache = mutableMapOf<String, TmdbEntityHeader>()
     private val entityRailCache = mutableMapOf<String, List<MetaPreview>>()
+    internal data class TmdbHeroArtwork(
+        val textlessPosterUrl: String? = null,
+        val backdropUrl: String? = null,
+        val logoUrl: String? = null,
+    )
+
     private val backdropCache = linkedMapOf<String, String?>()
     private val backdropCacheMutex = Mutex()
     private val backdropRequests = Semaphore(4)
+    private val heroArtworkCache = linkedMapOf<String, TmdbHeroArtwork?>()
+    private val heroArtworkCacheMutex = Mutex()
+    private val heroArtworkRequests = Semaphore(4)
+
+    internal suspend fun fetchHeroArtwork(
+        id: String,
+        type: String,
+        language: String = "en-US",
+        preferOriginalTitle: Boolean = false,
+    ): TmdbHeroArtwork? = withContext(Dispatchers.Default) {
+        val mediaType = TmdbService.normalizeMediaType(type)
+        if (mediaType != "movie" && mediaType != "tv") return@withContext null
+        val normalizedLanguage = normalizeTmdbLanguage(language)
+        heroArtworkRequests.withPermit {
+            val tmdbId = TmdbService.ensureTmdbId(id, mediaType) ?: return@withPermit null
+            val cacheKey = "$tmdbId:$mediaType:$normalizedLanguage:$preferOriginalTitle"
+            heroArtworkCacheMutex.withLock {
+                if (heroArtworkCache.containsKey(cacheKey)) return@withPermit heroArtworkCache[cacheKey]
+            }
+            val images = fetch<TmdbImagesResponse>(
+                endpoint = "$mediaType/$tmdbId/images",
+                query = mapOf("include_image_language" to tmdbImageLanguages(normalizedLanguage)),
+            ) ?: return@withPermit null
+            val artwork = TmdbHeroArtwork(
+                textlessPosterUrl = buildImageUrl(images.posters.selectTextlessPosterPath(), "original"),
+                backdropUrl = buildImageUrl(images.backdrops.selectCleanBackdropPath(normalizedLanguage), "original"),
+                logoUrl = buildImageUrl(
+                    images.logos.selectTitleLogoPath(
+                        normalizedLanguage = normalizedLanguage,
+                        originalLanguage = null,
+                        preferOriginal = preferOriginalTitle,
+                    ),
+                    "original",
+                ),
+            )
+            heroArtworkCacheMutex.withLock {
+                heroArtworkCache[cacheKey] = artwork
+                if (heroArtworkCache.size > 256) heroArtworkCache.remove(heroArtworkCache.keys.first())
+            }
+            artwork
+        }
+    }
 
     suspend fun fetchLocalizedBackdrop(id: String, type: String, language: String): String? =
         withContext(Dispatchers.Default) {
@@ -1134,7 +1182,7 @@ object TmdbMetadataService {
                     originalLanguage = originalLanguage,
                     preferOriginal = useOriginalTitle,
                 ),
-                "w500",
+                "original",
             ),
             poster = buildImageUrl(
                 originalImagePath(images?.posters, originalArtworkLanguage) ?: details.posterPath,
