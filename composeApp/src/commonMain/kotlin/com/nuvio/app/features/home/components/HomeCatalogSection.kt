@@ -25,6 +25,7 @@ fun HomeCatalogRowSection(
     watchedKeys: Set<String> = emptySet(),
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     sectionPadding: Dp? = null,
+    displayTitle: String? = null,
     onViewAllClick: (() -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
@@ -37,6 +38,7 @@ fun HomeCatalogRowSection(
             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
             modifier = modifier.fillMaxWidth(),
             sectionPadding = sectionPadding,
+            displayTitle = displayTitle,
             onViewAllClick = onViewAllClick,
             onPosterClick = onPosterClick,
             onPosterLongClick = onPosterLongClick,
@@ -50,6 +52,7 @@ fun HomeCatalogRowSection(
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                 modifier = Modifier.fillMaxWidth(),
                 sectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value),
+                displayTitle = displayTitle,
                 onViewAllClick = onViewAllClick,
                 onPosterClick = onPosterClick,
                 onPosterLongClick = onPosterLongClick,
@@ -66,6 +69,7 @@ private fun HomeCatalogRowSectionContent(
     fullyWatchedSeriesKeys: Set<String>,
     modifier: Modifier,
     sectionPadding: Dp,
+    displayTitle: String?,
     onViewAllClick: (() -> Unit)?,
     onPosterClick: ((MetaPreview) -> Unit)?,
     onPosterLongClick: ((MetaPreview) -> Unit)?,
@@ -81,7 +85,7 @@ private fun HomeCatalogRowSectionContent(
     PosterRowImagePrefetchEffect(state = rowState, targets = prefetchTargets)
 
     NuvioShelfSection(
-        title = section.title,
+        title = displayTitle ?: section.title,
         entries = entries,
         modifier = modifier,
         headerHorizontalPadding = sectionPadding,
@@ -103,4 +107,38 @@ private fun HomeCatalogRowSectionContent(
             onLongClick = onPosterLongClick?.let { { it(item) } },
         )
     }
+}
+
+/**
+ * Home row titles after disambiguating duplicate catalog names. When two or more visible
+ * rows share the same title (e.g. BingeCat "Trending Weekly" for both movies and series),
+ * a Movies / Shows suffix is added based on the catalog content type so the rows are
+ * distinguishable. The movie Top 10 row becomes "Top 10 Movies" for a Trending title.
+ */
+internal fun disambiguateHomeRowTitles(
+    rows: List<Triple<String, HomeCatalogSection, Boolean>>,
+): Map<String, String> {
+    val titleCounts = rows.groupingBy { it.second.title.trim().lowercase() }.eachCount()
+    val result = HashMap<String, String>()
+    for ((rowKey, section, isTop10) in rows) {
+        val title = section.title
+        if ((titleCounts[title.trim().lowercase()] ?: 0) < 2) {
+            result[rowKey] = title
+            continue
+        }
+        val type = section.target.contentType.trim().lowercase()
+        val isMovie = type == "movie" || type == "movies"
+        val isSeries = type == "series" || type == "tv" || type == "show" || type == "shows"
+        val alreadyTyped = title.contains("movie", ignoreCase = true) ||
+            title.contains("show", ignoreCase = true) ||
+            title.contains("series", ignoreCase = true)
+        result[rowKey] = when {
+            alreadyTyped -> title
+            isMovie && isTop10 && title.contains("trending", ignoreCase = true) -> "Top 10 Movies"
+            isMovie -> "$title Movies"
+            isSeries -> "$title Shows"
+            else -> title
+        }
+    }
+    return result
 }

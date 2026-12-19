@@ -78,6 +78,7 @@ import com.nuvio.app.features.home.components.NetflixCategoriesModal
 import com.nuvio.app.features.home.components.NetflixHomeFilter
 import com.nuvio.app.features.home.components.NetflixHomeTopBar
 import com.nuvio.app.features.home.components.NetflixTop10RowSection
+import com.nuvio.app.features.home.components.disambiguateHomeRowTitles
 import com.nuvio.app.features.home.components.matchesNetflixFilter
 import com.nuvio.app.features.home.components.NetflixCategoryEntry
 import com.nuvio.app.features.home.components.netflixTypeMatchesFilter
@@ -1438,6 +1439,37 @@ fun HomeScreen(
                         }
                         val keyedFallbackCatalogSections = fallbackCatalogSections
                             .withDuplicateSafeLazyKeys(HomeCatalogSection::key)
+                        // Pre-compute which visible catalog rows render as the Top 10 row and
+                        // disambiguate rows that share the same title (e.g. two "Trending Weekly").
+                        val visibleCatalogRows = buildList {
+                            keyedEnabledHomeItems.forEach { keyedSettingsItem ->
+                                val settingsItem = keyedSettingsItem.value
+                                if (settingsItem.isCollection) return@forEach
+                                val section = sectionsMap[settingsItem.key] ?: return@forEach
+                                val filteredEntries = section.items.filter {
+                                    it.matchesNetflixFilter(netflixFilter, netflixCategory)
+                                }
+                                if (filteredEntries.isNotEmpty()) {
+                                    add(Triple(keyedSettingsItem.lazyKey.toString(), section, filteredEntries.size))
+                                }
+                            }
+                            keyedFallbackCatalogSections.forEach { keyedSection ->
+                                val filteredCount = keyedSection.value.items.count {
+                                    it.matchesNetflixFilter(netflixFilter, netflixCategory)
+                                }
+                                if (filteredCount > 0) {
+                                    add(Triple("fallback_" + keyedSection.lazyKey.toString(), keyedSection.value, filteredCount))
+                                }
+                            }
+                        }
+                        var top10Assigned = false
+                        val homeRowDisplayTitles = disambiguateHomeRowTitles(
+                            visibleCatalogRows.map { (rowKey, section, count) ->
+                                val isTop10 = !top10Assigned && count >= 3
+                                if (isTop10) top10Assigned = true
+                                Triple(rowKey, section, isTop10)
+                            },
+                        )
                         keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                             val settingsItem = keyedSettingsItem.value
                             if (settingsItem.isCollection) {
@@ -1467,6 +1499,7 @@ fun HomeScreen(
                                         if (isTop10) {
                                             NetflixTop10RowSection(
                                                 section = section,
+                                                displayTitle = homeRowDisplayTitles[keyedSettingsItem.lazyKey],
                                                 entries = filteredEntries,
                                                 sectionPadding = homeSectionPadding,
                                                 watchedKeys = watchedUiState.watchedKeys,
@@ -1478,6 +1511,7 @@ fun HomeScreen(
                                         } else {
                                             HomeCatalogRowSection(
                                                 section = section,
+                                                displayTitle = homeRowDisplayTitles[keyedSettingsItem.lazyKey],
                                                 entries = filteredEntries.take(HOME_CATALOG_PREVIEW_LIMIT),
                                                 modifier = Modifier.padding(bottom = 12.dp),
                                                 sectionPadding = homeSectionPadding,
@@ -1508,6 +1542,7 @@ fun HomeScreen(
                                     if (isTop10) {
                                         NetflixTop10RowSection(
                                             section = section,
+                                            displayTitle = homeRowDisplayTitles["fallback_" + keyedSection.lazyKey],
                                             entries = filteredEntries,
                                             sectionPadding = homeSectionPadding,
                                             watchedKeys = watchedUiState.watchedKeys,
@@ -1519,6 +1554,7 @@ fun HomeScreen(
                                     } else {
                                         HomeCatalogRowSection(
                                             section = section,
+                                            displayTitle = homeRowDisplayTitles["fallback_" + keyedSection.lazyKey],
                                             entries = filteredEntries.take(HOME_CATALOG_PREVIEW_LIMIT),
                                             modifier = Modifier.padding(bottom = 12.dp),
                                             sectionPadding = homeSectionPadding,

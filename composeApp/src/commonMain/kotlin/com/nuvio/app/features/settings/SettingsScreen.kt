@@ -154,6 +154,7 @@ fun SettingsScreen(
     onNavigatePage: ((pageName: String, title: String) -> Unit)? = null,
     onExternalBack: (() -> Unit)? = null,
     showInternalHeader: Boolean = true,
+    embeddedInHub: Boolean = false,
     onSwitchProfile: (() -> Unit)? = null,
     onEditProfile: (() -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
@@ -423,6 +424,7 @@ fun SettingsScreen(
                         onPageChange = ::openPage,
                         onNavigateBack = ::navigateBack,
                         showInternalHeader = showInternalHeader,
+                        embeddedInHub = embeddedInHub,
                         rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
                         selectedTheme = selectedTheme,
                         onThemeSelected = ThemeSettingsRepository::setTheme,
@@ -477,6 +479,7 @@ fun SettingsScreen(
                         onPageChange = ::openPage,
                         onNavigateBack = ::navigateBack,
                         showInternalHeader = showInternalHeader,
+                        embeddedInHub = embeddedInHub,
                         rememberLastProfileEnabled = profileSettingsState.rememberLastProfileEnabled,
                         selectedTheme = selectedTheme,
                         onThemeSelected = ThemeSettingsRepository::setTheme,
@@ -544,6 +547,7 @@ private fun MobileSettingsScreen(
     onPageChange: (SettingsPage) -> Unit,
     onNavigateBack: () -> Unit,
     showInternalHeader: Boolean,
+    embeddedInHub: Boolean = false,
     rememberLastProfileEnabled: Boolean,
     selectedTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit,
@@ -675,10 +679,20 @@ private fun MobileSettingsScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
             listState = listState,
             autoHidesNativeTabBar = true,
-            topPadding = if (page == SettingsPage.Profile) 0.dp else null,
+            topPadding = if (embeddedInHub && page == SettingsPage.Root) {
+                12.dp
+            } else if (page == SettingsPage.Profile) {
+                0.dp
+            } else {
+                null
+            },
             onReorder = ::moveSettingsListRow,
         ) {
             if (profileDrawsOwnChrome) {
+            } else if (embeddedInHub && page == SettingsPage.Root) {
+                // Embedded in the My Nuvio hub under the "Settings" tab: the hub already
+                // draws the status bar area and tab label, so skip the duplicate "Settings"
+                // header and its status-bar inset.
             } else if (showInternalHeader) {
                 stickyHeader {
                     val previousPage = page.previousPage()
@@ -974,6 +988,7 @@ private fun TabletSettingsScreen(
     onPageChange: (SettingsPage) -> Unit,
     onNavigateBack: () -> Unit,
     showInternalHeader: Boolean,
+    embeddedInHub: Boolean = false,
     rememberLastProfileEnabled: Boolean,
     selectedTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit,
@@ -1024,7 +1039,7 @@ private fun TabletSettingsScreen(
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = max(statusBarPadding + 24.dp, 48.dp) + 64.dp
+    val topOffset = if (embeddedInHub && page == SettingsPage.Root) 12.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
     val isCompactHeight = with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.height.toDp()
     } < 500.dp
@@ -1155,7 +1170,7 @@ private fun TabletSettingsScreen(
                 ),
                 scrollThresholdPadding = PaddingValues(top = topOffset, bottom = bottomOverlayPadding),
             ) {
-                if (showInternalHeader) {
+                if (showInternalHeader && !(embeddedInHub && page == SettingsPage.Root)) {
                     item {
                         val previousPage = page.previousPage()
                         TabletPageHeader(

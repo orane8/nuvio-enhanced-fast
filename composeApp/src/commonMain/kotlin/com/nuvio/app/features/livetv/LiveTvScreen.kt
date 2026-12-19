@@ -503,7 +503,9 @@ fun LiveTvScreen(
                         title = stringResource(Res.string.live_tv_title),
                         includeStatusBarPadding = false,
                         actions = {
-                            if (onGlobalSearchClick != null) {
+                            // Only show the global Search shortcut when this section has no
+                            // Live TV search of its own, so the header never shows two Search icons.
+                            if (onGlobalSearchClick != null && !searchAvailable) {
                                 NuvioIconActionButton(
                                     icon = Icons.Rounded.Search,
                                     contentDescription = "Search",

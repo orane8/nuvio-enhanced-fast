@@ -604,18 +604,36 @@ internal fun HomeHeroSection(
                     if (isCardStyle) {
                         val libraryLookup = LocalLibraryMembershipLookup.current
                         val isInMyList = libraryLookup.contains(currentItem.id, currentItem.type)
+                        // Poster artwork has its title baked in around the lower-middle of the
+                        // card, so keep the scrim fully transparent down to 0.72 and only darken
+                        // the bottom strip behind the genre line and Play / + My List buttons.
+                        val cardShowsPosterArtwork =
+                            effectiveArtworkSource == HomeHeroArtworkSource.POSTER &&
+                                !currentItem.poster.isNullOrBlank() &&
+                                !(heroTrailerPlaybackSource != null && heroTrailerReady)
+                        val cardScrimStops = if (cardShowsPosterArtwork) {
+                            arrayOf(
+                                0.0f to Color.Transparent,
+                                0.72f to Color.Transparent,
+                                0.81f to Color.Black.copy(alpha = 0.78f),
+                                0.88f to Color.Black.copy(alpha = 0.97f),
+                                1.0f to Color.Black,
+                            )
+                        } else {
+                            arrayOf(
+                                0.0f to Color.Transparent,
+                                0.40f to Color.Transparent,
+                                0.66f to Color.Black.copy(alpha = 0.72f),
+                                0.84f to Color.Black.copy(alpha = 0.97f),
+                                1.0f to Color.Black,
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to Color.Transparent,
-                                            0.40f to Color.Transparent,
-                                            0.66f to Color.Black.copy(alpha = 0.72f),
-                                            0.84f to Color.Black.copy(alpha = 0.97f),
-                                            1.0f to Color.Black,
-                                        ),
+                                        colorStops = cardScrimStops,
                                     ),
                                 )
                                 .clickable(enabled = onItemClick != null) {

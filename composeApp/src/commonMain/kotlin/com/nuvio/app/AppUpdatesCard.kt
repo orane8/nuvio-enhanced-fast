@@ -80,7 +80,7 @@ private suspend fun fetchLatestUpdate(): RemoteUpdateInfo {
     }
 }
 
-/** Netflix-styled "App Updates" card for the My Nuvio hub. */
+/** Netflix-styled "App Updates" content for the My Nuvio hub's Updates tab. */
 @Composable
 internal fun AppUpdatesCard(modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
@@ -98,33 +98,86 @@ internal fun AppUpdatesCard(modifier: Modifier = Modifier) {
         }
     }
 
+    val cardShape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF181818))
-            .border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(10.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(Color(0xFF181818))
+                .border(1.dp, Color(0xFF2A2A2A), cardShape)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column {
                 Text(
                     text = "App Updates",
                     color = NetflixTokens.TextPrimary,
-                    fontSize = 16.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "v" + currentVersion + " \u00b7 Build " + currentBuild,
+                    text = "v" + currentVersion + " \u2022 Build " + currentBuild,
                     color = NetflixTokens.TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                 )
             }
+
+            when (val s = state) {
+                UpdateCheckState.Idle, UpdateCheckState.Checking -> Unit
+                UpdateCheckState.UpToDate -> Text(
+                    text = "Up to date",
+                    color = Color(0xFF4ADE80),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                is UpdateCheckState.Failed -> Text(
+                    text = s.message,
+                    color = NetflixTokens.Red,
+                    fontSize = 14.sp,
+                )
+                is UpdateCheckState.Available -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF222222))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Update available: v" + s.info.version + " (Build " + (s.info.build ?: "?") + ")",
+                        color = NetflixTokens.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    s.info.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+                        Text(
+                            text = notes,
+                            color = NetflixTokens.TextSecondary,
+                            fontSize = 13.sp,
+                            maxLines = 6,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    UpdatesButton(
+                        label = "Download IPA",
+                        accent = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { if (s.info.downloadUrl.isNotBlank()) uriHandler.openUri(s.info.downloadUrl) },
+                    )
+                }
+            }
+
             UpdatesButton(
                 label = if (state == UpdateCheckState.Checking) "Checking..." else "Check for Updates",
                 primary = true,
+                modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     if (state != UpdateCheckState.Checking) {
                         state = UpdateCheckState.Checking
@@ -146,57 +199,26 @@ internal fun AppUpdatesCard(modifier: Modifier = Modifier) {
             )
         }
 
-        when (val s = state) {
-            UpdateCheckState.Idle, UpdateCheckState.Checking -> Unit
-            UpdateCheckState.UpToDate -> Text(
-                text = "Up to date",
-                color = Color(0xFF4ADE80),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            is UpdateCheckState.Failed -> Text(
-                text = s.message,
-                color = NetflixTokens.Red,
-                fontSize = 13.sp,
-            )
-            is UpdateCheckState.Available -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Update available: v" + s.info.version + " (Build " + (s.info.build ?: "?") + ")",
-                    color = NetflixTokens.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(0.dp))
-                UpdatesButton(
-                    label = "Download Update",
-                    primary = true,
-                    accent = true,
-                    onClick = { if (s.info.downloadUrl.isNotBlank()) uriHandler.openUri(s.info.downloadUrl) },
-                )
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            UpdatesButton(
-                label = "Add to SideStore",
-                modifier = Modifier.weight(1f),
-                onClick = { uriHandler.openUri("sidestore://source?url=" + UPDATE_SOURCE_URL) },
-            )
-            UpdatesButton(
-                label = "Add to AltStore",
-                modifier = Modifier.weight(1f),
-                onClick = { uriHandler.openUri("altstore://source?url=" + UPDATE_SOURCE_URL) },
-            )
-            UpdatesButton(
-                label = if (copied) "Copied!" else "Copy Source URL",
-                modifier = Modifier.weight(1f),
-                onClick = {
+        // Subtle full-width row for copying the update source URL.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(Color(0xFF141414))
+                .border(1.dp, Color(0xFF242424), cardShape)
+                .clickable {
                     clipboard.setText(AnnotatedString(UPDATE_SOURCE_URL))
                     copied = true
-                },
+                }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (copied) "Source URL copied" else "Copy Source URL",
+                color = if (copied) Color(0xFF4ADE80) else NetflixTokens.TextSecondary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
             )
         }
     }
@@ -210,7 +232,7 @@ private fun UpdatesButton(
     primary: Boolean = false,
     accent: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(8.dp)
     val bg = when {
         accent -> NetflixTokens.Red
         primary -> NetflixTokens.TextPrimary
@@ -223,20 +245,19 @@ private fun UpdatesButton(
     }
     Box(
         modifier = modifier
-            .height(34.dp)
+            .height(44.dp)
             .clip(shape)
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             color = fg,
-            fontSize = 12.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

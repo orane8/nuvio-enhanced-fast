@@ -58,7 +58,7 @@ internal fun MyNuvioHubScreen(
     actions: AppTabActions,
     modifier: Modifier = Modifier,
 ) {
-    // 0 = My List & Library, 1 = Profile & Settings
+    // 0 = My List, 1 = Settings, 2 = Updates
     var activeSegment by rememberSaveable { mutableIntStateOf(0) }
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val activeProfile = profileState.activeProfile
@@ -143,14 +143,19 @@ internal fun MyNuvioHubScreen(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 MyNuvioSegmentTab(
-                    label = "My List & Library",
+                    label = "My List",
                     selected = activeSegment == 0,
                     onClick = { activeSegment = 0 },
                 )
                 MyNuvioSegmentTab(
-                    label = "Profile & Settings",
+                    label = "Settings",
                     selected = activeSegment == 1,
                     onClick = { activeSegment = 1 },
+                )
+                MyNuvioSegmentTab(
+                    label = "Updates",
+                    selected = activeSegment == 2,
+                    onClick = { activeSegment = 2 },
                 )
             }
             Box(
@@ -179,14 +184,15 @@ internal fun MyNuvioHubScreen(
                     onOpenDownload = actions.onOpenDownload,
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
-            } else {
-                Column(modifier = Modifier.fillMaxSize()) {
+            } else if (activeSegment == 2) {
                 AppUpdatesCard()
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            } else {
+                Box(modifier = Modifier.fillMaxSize()) {
                 SettingsScreen(
                     modifier = Modifier.fillMaxSize(),
                     rootActionRequests = requests.settingsRootActionRequests,
                     requestedPageName = state.requestedSettingsPageName,
+                    embeddedInHub = true,
                     onRequestedPageConsumed = actions.onRequestedSettingsPageConsumed,
                     rootActionsEnabled = state.rootActionsEnabled,
                     isSelectedTab = selectedTab == AppScreenTab.Settings,
@@ -209,7 +215,6 @@ internal fun MyNuvioHubScreen(
                     onCollectionsClick = actions.onCollectionsSettingsClick,
                     onWatchPartyClick = actions.onWatchPartySettingsClick,
                 )
-                }
                 }
             }
         }

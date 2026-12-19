@@ -385,6 +385,7 @@ internal fun NetflixTop10RowSection(
     fullyWatchedSeriesKeys: Set<String>,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    displayTitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val topEntries = entries.take(10)
@@ -413,7 +414,7 @@ internal fun NetflixTop10RowSection(
                 )
             }
             Text(
-                text = section.title,
+                text = displayTitle ?: section.title,
                 color = NetflixTokens.TextPrimary,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
@@ -436,7 +437,9 @@ internal fun NetflixTop10RowSection(
                     contentAlignment = Alignment.BottomStart,
                 ) {
                     // Poster shifted right so oversized rank number peeks cleanly from bottom-left
-                    Box(modifier = Modifier.padding(start = if (index >= 9) 34.dp else 24.dp)) {
+                    // Poster shifted right so the oversized rank number sits beside the poster edge
+                    // without covering the left letters of the poster title.
+                    Box(modifier = Modifier.padding(start = if (index >= 9) 46.dp else 34.dp)) {
                         HomePosterCard(
                             item = item,
                             useLandscapeBackdropMode = false,
