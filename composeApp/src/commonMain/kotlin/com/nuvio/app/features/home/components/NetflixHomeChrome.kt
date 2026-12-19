@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,7 +45,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -373,9 +382,98 @@ internal fun NetflixCategoriesModal(
 }
 
 /**
- * Exact Netflix iOS Top 10 row with oversized outlined rank numbers (1-10)
- * overlapping the bottom-left of each poster card.
+ * Authentic Netflix iOS mobile Top 10 row: tall, condensed outlined rank numbers (1-10)
+ * drawn BEHIND each poster, bottom-aligned, with the poster overlapping the right edge
+ * of its number.
+ *
+ * Sizing: poster is 2:3, so height = 1.5 x width. JetBrains Sans Bold digits have a
+ * cap height of 0.7em, so 148.sp on the default 126dp-wide (189dp-tall) poster gives
+ * a glyph height of ~104dp = ~55% of the poster height. Digits are condensed
+ * horizontally (scaleX 0.72 for 1-9, 0.50 for "10"). Other poster sizes scale
+ * proportionally.
  */
+private const val Top10RankFontSp = 148f
+private const val Top10RankStrokeDp = 2.2f
+private const val Top10PosterOverlapFraction = 0.27f
+private const val Top10SingleDigitScaleX = 0.72f
+private const val Top10TwoDigitScaleX = 0.50f
+private const val Top10TwoDigitLetterSpacingSp = -10f
+private val Top10ItemSpacing = 10.dp
+
+/** Glyph ink bounds of JetBrains Sans Bold digits, in em units (xMin, xMax). */
+private fun top10DigitInkEm(digit: Char): Pair<Float, Float> = when (digit) {
+    '0' -> 89f / 2000f to 1257f / 2000f
+    '1' -> 51f / 2000f to 675f / 2000f
+    '2' -> 58f / 2000f to 1131f / 2000f
+    '3' -> 40f / 2000f to 1113f / 2000f
+    '4' -> 18f / 2000f to 1189f / 2000f
+    '5' -> 98f / 2000f to 1164f / 2000f
+    '6' -> 89f / 2000f to 1201f / 2000f
+    '7' -> 15f / 2000f to 1003f / 2000f
+    '8' -> 98f / 2000f to 1205f / 2000f
+    else -> 85f / 2000f to 1197f / 2000f
+}
+
+private const val Top10DigitOneAdvanceEm = 856f / 2000f
+
+/**
+ * Horizontal offset (dp) of the poster from the item's left edge, computed from the
+ * condensed (scaled) digit ink so the poster covers the right ~27% of the number.
+ * Rank 1 uses a fixed 28dp so ~28dp of the "1" shows left of the poster; "10" uses a
+ * fixed 60dp so ~60dp shows, the "1" is fully visible and the poster overlaps only the
+ * right edge of the "0".
+ */
+private fun top10PosterStartDp(rank: Int, fontSp: Float): Float {
+    val sizeScale = fontSp / Top10RankFontSp
+    if (rank <= 1) return 28f * sizeScale
+    if (rank >= 10) return 60f * sizeScale
+    val ink = top10DigitInkEm('0' + rank)
+    val right = ink.second * fontSp * Top10SingleDigitScaleX
+    val width = (ink.second - ink.first) * fontSp * Top10SingleDigitScaleX
+    return right - Top10PosterOverlapFraction * width
+}
+
+/** Condensed Netflix-style rank number: pure-black fill with a subtle dark-gray outline. */
+@Composable
+private fun NetflixTop10RankNumber(
+    rank: String,
+    fontSp: Float,
+    modifier: Modifier = Modifier,
+) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fontFamily = LocalTextStyle.current.fontFamily
+    val twoDigit = rank.length > 1
+    val scaleX = if (twoDigit) Top10TwoDigitScaleX else Top10SingleDigitScaleX
+    val strokePx = with(density) { Top10RankStrokeDp.dp.toPx() }
+    val fillStyle = TextStyle(
+        color = Color(0xFF000000),
+        fontSize = fontSp.sp,
+        fontWeight = FontWeight.Black,
+        fontFamily = fontFamily,
+        letterSpacing = if (twoDigit) Top10TwoDigitLetterSpacingSp.sp else 0.sp,
+    )
+    val strokeStyle = fillStyle.copy(
+        color = Color(0xFF787878),
+        // Compensate for the horizontal squeeze so the outline keeps its dp width on the sides.
+        drawStyle = Stroke(width = strokePx / scaleX, join = StrokeJoin.Round),
+    )
+    val fillLayout = measurer.measure(text = rank, style = fillStyle, softWrap = false, maxLines = 1)
+    val strokeLayout = measurer.measure(text = rank, style = strokeStyle, softWrap = false, maxLines = 1)
+    Canvas(modifier = modifier) {
+        // Baseline sits just above the canvas (poster) bottom so the outline's bottom edge
+        // lands on the poster bottom; +1dp leaves room for digits that dip below the baseline.
+        val baselineY = size.height - strokePx * 0.5f - 1.dp.toPx()
+        val origin = Offset(0f, baselineY - fillLayout.firstBaseline)
+        withTransform({
+            scale(scaleX = scaleX, scaleY = 1f, pivot = Offset.Zero)
+        }) {
+            drawText(textLayoutResult = fillLayout, topLeft = origin)
+            drawText(textLayoutResult = strokeLayout, topLeft = origin)
+        }
+    }
+}
+
 @Composable
 internal fun NetflixTop10RowSection(
     section: HomeCatalogSection,
@@ -390,6 +488,9 @@ internal fun NetflixTop10RowSection(
 ) {
     val topEntries = entries.take(10)
     if (topEntries.isEmpty()) return
+    val posterWidthDp = rememberPosterCardStyleUiState().widthDp.toFloat()
+    // Scale the rank glyphs with the user's poster size (default poster: 126dp wide).
+    val rankFontSp = Top10RankFontSp * (posterWidthDp / 126f)
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -425,21 +526,23 @@ internal fun NetflixTop10RowSection(
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = sectionPadding),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Top10ItemSpacing),
         ) {
             itemsIndexed(
                 items = topEntries,
                 key = { idx, item -> "top10_${idx}_${item.stableKey()}" },
             ) { index, item ->
-                val rank = (index + 1).toString()
-                Box(
-                    modifier = Modifier.padding(start = if (index == 0) 0.dp else 4.dp),
-                    contentAlignment = Alignment.BottomStart,
-                ) {
-                    // Poster shifted right so oversized rank number peeks cleanly from bottom-left
-                    // Poster shifted right so the oversized rank number sits beside the poster edge
-                    // without covering the left letters of the poster title.
-                    Box(modifier = Modifier.padding(start = if (index >= 9) 46.dp else 34.dp)) {
+                val rankNumber = index + 1
+                val posterStart = top10PosterStartDp(rankNumber, rankFontSp).dp
+                Box(contentAlignment = Alignment.BottomStart) {
+                    // Rank number first so it is drawn BEHIND the poster; it fills the item
+                    // and is bottom-aligned with the poster bottom.
+                    NetflixTop10RankNumber(
+                        rank = rankNumber.toString(),
+                        fontSp = rankFontSp,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    Box(modifier = Modifier.padding(start = posterStart)) {
                         HomePosterCard(
                             item = item,
                             useLandscapeBackdropMode = false,
@@ -450,33 +553,6 @@ internal fun NetflixTop10RowSection(
                             ),
                             onClick = onPosterClick?.let { { it(item) } },
                             onLongClick = onPosterLongClick?.let { { it(item) } },
-                        )
-                    }
-
-                    // Giant Netflix-style outlined rank number
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .offset(x = (-2).dp, y = 6.dp),
-                    ) {
-                        Text(
-                            text = rank,
-                            style = TextStyle(
-                                color = NetflixTokens.Charcoal,
-                                fontSize = 78.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-4).sp,
-                            ),
-                        )
-                        Text(
-                            text = rank,
-                            style = TextStyle(
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 78.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-4).sp,
-                                drawStyle = Stroke(width = 5f),
-                            ),
                         )
                     }
                 }
