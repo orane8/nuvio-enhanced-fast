@@ -44,7 +44,6 @@ import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSURLRequest
 import platform.Foundation.allHTTPHeaderFields
-import platform.Foundation.mutableCopy
 import com.nuvio.app.features.player.moveUrlCredentialsToHeader
 import platform.Foundation.NSData
 import platform.Foundation.NSURLErrorCancelled
@@ -100,8 +99,19 @@ private fun downloadRequestTarget(request: DownloadPlatformRequest): Pair<String
 /** Re-applies the original request's headers to a redirected request, even across hosts. */
 @OptIn(ExperimentalForeignApi::class)
 private fun redirectedDownloadRequest(task: NSURLSessionTask, newRequest: NSURLRequest): NSURLRequest {
+    val url = newRequest.URL ?: return newRequest
     val originalFields = task.originalRequest?.allHTTPHeaderFields ?: return newRequest
-    val mutable = newRequest.mutableCopy() as? NSMutableURLRequest ?: return newRequest
+    val mutable = NSMutableURLRequest(
+        uRL = url,
+        cachePolicy = NSURLRequestReloadIgnoringLocalCacheData,
+        timeoutInterval = DOWNLOAD_RESOURCE_TIMEOUT_SECONDS,
+    )
+    mutable.setHTTPMethod("GET")
+    newRequest.allHTTPHeaderFields?.forEach { (rawKey, rawValue) ->
+        val key = rawKey as? String ?: return@forEach
+        val value = rawValue as? String ?: return@forEach
+        mutable.setValue(value, forHTTPHeaderField = key)
+    }
     originalFields.forEach { (rawKey, rawValue) ->
         val key = rawKey as? String ?: return@forEach
         val value = rawValue as? String ?: return@forEach
