@@ -1,21 +1,30 @@
 {
-  "name": "Nuvio Enhanced Fast",
-  "subtitle": "Netflix-style Nuvio Enhanced builds for AltStore, SideStore and Feather.",
-  "description": "Update source for the Nuvio Enhanced Fast iOS builds. Add this source once, then tap Update in your sideloading app when a new build is published.",
+  "name": "Onyx",
+  "subtitle": "Onyx iOS builds for AltStore, SideStore and Feather.",
+  "description": "Update source for Onyx iOS builds. Tap Update in Feather when a new build is published.",
   "website": "https://github.com/orane8/nuvio-enhanced-fast",
   "iconURL": "https://raw.githubusercontent.com/orane8/nuvio-enhanced-fast/main/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png",
   "tintColor": "#E50914",
   "apps": [
     {
-      "name": "Nuvio Enhanced Fast",
+      "name": "Onyx",
       "bundleIdentifier": "com.nuvio.media",
       "developerName": "orane8",
-      "subtitle": "Netflix-style Nuvio Enhanced",
-      "localizedDescription": "Nuvio Enhanced Fast builds with the Netflix iOS-style UI. Unsigned IPA; sideload with your own signing.",
+      "subtitle": "Onyx \u2014 Netflix-style iOS app",
+      "localizedDescription": "Onyx builds with custom icon, Netflix-style player, and cleaner Details screen. Unsigned IPA; sideload with your own signing.",
       "iconURL": "https://raw.githubusercontent.com/orane8/nuvio-enhanced-fast/main/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png",
       "tintColor": "#E50914",
       "category": "entertainment",
       "versions": [
+        {
+          "version": "1.1.0-beta.9.10",
+          "buildVersion": "174",
+          "date": "2026-12-19T22:40:48Z",
+          "localizedDescription": "Onyx 1.1.0-beta.9.10: Rebranded to Onyx with faceted gem icon, Netflix-style player controls, and cleaner Details screen.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-onyx-1/onyx-1.1.0-beta.9.10-release.ipa",
+          "size": 98064693,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "1.1.0-beta.9.9",
           "buildVersion": "173",
