@@ -17,6 +17,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.9.11",
+          "buildVersion": "175",
+          "date": "2026-12-19T23:12:13Z",
+          "localizedDescription": "Onyx 1.1.0-beta.9.11: Fixed account sign-in (Supabase/Trakt/Simkl/TMDB config) and updated in-app icon previews.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-onyx-2/onyx-1.1.0-beta.9.11-release.ipa",
+          "size": 98247647,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.0-beta.9.10",
           "buildVersion": "174",
           "date": "2026-12-19T22:40:48Z",
