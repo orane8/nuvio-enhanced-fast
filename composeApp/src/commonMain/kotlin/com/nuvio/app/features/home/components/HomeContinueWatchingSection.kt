@@ -56,6 +56,7 @@ import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.NetflixTokens
 import com.nuvio.app.core.ui.nuvioCardDepth
+import com.nuvio.app.core.ui.onyxPressScale
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
@@ -725,11 +726,13 @@ private fun ContinueWatchingCard(
         modifier = Modifier
             .width(cardMetrics.width)
             .aspectRatio(PosterLandscapeAspectRatio)
+            .onyxPressScale(enabled = onClick != null || onLongClick != null)
             .clip(RoundedCornerShape(cardMetrics.cornerRadius))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .nuvioCardDepth(
                 shape = RoundedCornerShape(cardMetrics.cornerRadius),
                 surface = NuvioCardDepthSurface.ContinueWatching,
+                fallbackBorderAlpha = 0.12f,
             )
             .posterCardClickable(
                 onClick = onClick,
@@ -1048,11 +1051,13 @@ private fun ContinueWatchingPosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(layout.posterCardHeight)
+                .onyxPressScale(enabled = onClick != null || onLongClick != null)
                 .clip(RoundedCornerShape(cornerRadius))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .nuvioCardDepth(
                     shape = RoundedCornerShape(cornerRadius),
                     surface = NuvioCardDepthSurface.ContinueWatching,
+                    fallbackBorderAlpha = 0.12f,
                 )
                 .posterCardClickable(
                     onClick = onClick,

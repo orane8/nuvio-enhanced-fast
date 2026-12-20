@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nuvio.app.core.ui.NetflixTokens
+import com.nuvio.app.core.ui.onyxPressScale
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
@@ -157,6 +158,7 @@ internal fun NetflixHomeTopBar(
                     color = NetflixTokens.TextPrimary,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
+                    letterSpacing = NetflixTokens.DisplayTracking,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -198,6 +200,7 @@ internal fun NetflixHomeTopBar(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
+                        .onyxPressScale(targetScale = 0.94f)
                         .background(NetflixTokens.PillFill)
                         .border(1.dp, NetflixTokens.PillBorder, CircleShape)
                         .clickable(onClick = onClearFilters),
@@ -257,9 +260,10 @@ private fun NetflixFilterPill(
     Row(
         modifier = Modifier
             .height(32.dp)
+            .onyxPressScale()
             .clip(RoundedCornerShape(999.dp))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+            .border(if (selected) 1.dp else NetflixTokens.HairlineWidth, borderColor, RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -522,6 +526,7 @@ internal fun NetflixTop10RowSection(
                 color = NetflixTokens.TextPrimary,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                letterSpacing = NetflixTokens.HeaderTracking,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

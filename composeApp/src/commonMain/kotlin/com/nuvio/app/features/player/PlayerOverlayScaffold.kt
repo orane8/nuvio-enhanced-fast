@@ -1,7 +1,11 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
@@ -32,8 +36,8 @@ internal fun PlayerOverlayScaffold(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(250)),
-        exit = fadeOut(tween(200)),
+        enter = fadeIn(OnyxPanelFadeSpring),
+        exit = fadeOut(OnyxPanelFadeSpring),
         modifier = modifier,
     ) {
         val interactionSource = remember { MutableInteractionSource() }
@@ -68,9 +72,20 @@ internal fun PlayerOverlayScaffold(
                             drawRect(verticalGradient)
                         }
                     }
+                    .animateEnterExit(
+                        enter = slideInVertically(OnyxOverlayRiseSpring) { it / 14 },
+                        exit = slideOutVertically(OnyxOverlayRiseSpring) { it / 14 },
+                    )
                     .padding(contentPadding),
                 content = content,
             )
         }
     }
 }
+
+/** Onyx interruptible spring for the Audio & Subtitles overlay rise. */
+private val OnyxOverlayRiseSpring = spring<IntOffset>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 380f,
+    visibilityThreshold = IntOffset(1, 1),
+)

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.NetflixTokens
 import androidx.compose.ui.unit.sp
 
 @Composable
@@ -44,6 +45,7 @@ fun DetailSectionTitle(
             style = MaterialTheme.typography.titleLarge.copy(
                 fontSize = titleSize,
                 fontWeight = FontWeight.SemiBold,
+                letterSpacing = NetflixTokens.HeaderTracking,
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )

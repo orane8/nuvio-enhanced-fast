@@ -185,14 +185,15 @@ struct NuvioGlassTabBar: View {
     }
 
 
-    /// Crisp docked Netflix iOS bottom tab bar: dark #121212 at 95% opacity, 0.5pt #262626
+    /// Crisp docked Netflix iOS bottom tab bar: dark #121212 at 95% opacity, 0.5pt light
     /// top hairline, edge-to-edge, white active items and #8C8C8C inactive items.
     private var netflixDockedBar: some View {
         let tabs = appCoordinator.availableTabs
         let highlight: NuvioAppTab = selectedTab == .search ? appCoordinator.tabBehindSearch : selectedTab
         return VStack(spacing: 0) {
+            // Onyx hairline: subtle light edge so the docked tab bar separates from obsidian black.
             Rectangle()
-                .fill(Color(red: 0x26 / 255.0, green: 0x26 / 255.0, blue: 0x26 / 255.0))
+                .fill(Color.white.opacity(0.12))
                 .frame(height: 0.5)
             HStack(spacing: 0) {
                 ForEach(tabs, id: \.self) { tab in

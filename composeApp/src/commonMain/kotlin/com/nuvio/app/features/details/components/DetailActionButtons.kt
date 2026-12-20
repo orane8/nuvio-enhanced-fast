@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NetflixTokens
+import com.nuvio.app.core.ui.onyxPressScale
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
@@ -155,7 +157,9 @@ fun DetailActionButtons(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(buttonHeight),
+                        .height(buttonHeight)
+                        .onyxPressScale()
+                        .border(NetflixTokens.HairlineWidth, NetflixTokens.Hairline, playShape),
                     shape = playShape,
                     color = if (isTablet) NetflixTokens.ButtonDark else Color(0xFF262626),
                     contentColor = NetflixTokens.TextPrimary,
@@ -349,6 +353,8 @@ fun DetailActionButtons(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(buttonHeight)
+                    .onyxPressScale()
+                    .border(NetflixTokens.HairlineWidth, NetflixTokens.Hairline, playShape)
                     .then(
                         if (downloadGlassActive) {
                             Modifier.ambientLiquidGlass(
@@ -802,7 +808,7 @@ private fun PlayButton(
     modifier: Modifier = Modifier,
 ) {
         Surface(
-            modifier = modifier.height(buttonHeight),
+            modifier = modifier.height(buttonHeight).onyxPressScale(enabled = playEnabled),
             shape = playShape,
             color = if (playEnabled) Color.White else NetflixTokens.ButtonDark,
             contentColor = if (playEnabled) Color.Black else NetflixTokens.TextSecondary.copy(alpha = 0.5f),

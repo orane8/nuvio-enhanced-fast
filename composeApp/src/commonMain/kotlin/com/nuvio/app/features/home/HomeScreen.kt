@@ -1183,9 +1183,26 @@ fun HomeScreen(
         }
 
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
-          // Subtle Netflix-style ambient wash: the featured poster tint glows behind the header
-          // and framed hero card, then fades into black below the hero.
+          // Onyx ambient bleed: the active hero's dominant tint glows behind the header and
+          // framed hero card, then bleeds softly down behind the top rows before easing into
+          // obsidian black (smoothstep-like multi-stop fade, no visible band). Falls back to a
+          // muted crimson-obsidian tint when no palette colour is available.
           val netflixAmbientTint = rememberArtworkDominantColor(activeHeroArtworkUrl)
+          val netflixAmbientBase = netflixAmbientTint ?: Color(0xFF3A1418)
+          val netflixAmbientBrush = remember(netflixAmbientBase) {
+              Brush.verticalGradient(
+                  colorStops = arrayOf(
+                      0.00f to netflixAmbientBase.copy(alpha = 0.55f),
+                      0.18f to netflixAmbientBase.copy(alpha = 0.48f),
+                      0.34f to netflixAmbientBase.copy(alpha = 0.37f),
+                      0.50f to netflixAmbientBase.copy(alpha = 0.26f),
+                      0.64f to netflixAmbientBase.copy(alpha = 0.16f),
+                      0.76f to netflixAmbientBase.copy(alpha = 0.09f),
+                      0.88f to netflixAmbientBase.copy(alpha = 0.035f),
+                      1.00f to Color.Transparent,
+                  ),
+              )
+          }
           Box(
               modifier = Modifier
                   .fillMaxSize()
@@ -1195,17 +1212,8 @@ fun HomeScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(620.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to (netflixAmbientTint ?: Color(0xFF3A1418)).copy(alpha = 0.55f),
-                                0.35f to (netflixAmbientTint ?: Color(0xFF3A1418)).copy(alpha = 0.32f),
-                                0.7f to (netflixAmbientTint ?: Color(0xFF3A1418)).copy(alpha = 0.10f),
-                                1.0f to Color.Transparent,
-                            ),
-                        ),
-                    ),
+                    .height(980.dp)
+                    .background(netflixAmbientBrush),
             )
             NuvioScreen(
                 transparentBackground = true,
@@ -1614,8 +1622,13 @@ fun HomeScreen(
                       .height(18.dp)
                       .background(
                           Brush.verticalGradient(
-                              0.0f to Color.Black,
-                              1.0f to Color.Transparent,
+                              colorStops = arrayOf(
+                                  0.0f to Color.Black,
+                                  0.3f to Color.Black.copy(alpha = 0.72f),
+                                  0.6f to Color.Black.copy(alpha = 0.32f),
+                                  0.85f to Color.Black.copy(alpha = 0.08f),
+                                  1.0f to Color.Transparent,
+                              ),
                           ),
                       ),
               )

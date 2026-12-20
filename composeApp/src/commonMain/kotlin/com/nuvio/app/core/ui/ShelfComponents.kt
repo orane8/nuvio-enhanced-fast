@@ -157,11 +157,13 @@ fun NuvioPosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(shape.aspectRatio)
+                .onyxPressScale(enabled = onClick != null || onLongClick != null)
                 .clip(cardShape)
                 .background(tokens.colors.surface)
                 .nuvioCardDepth(
                     shape = cardShape,
                     surface = NuvioCardDepthSurface.Posters,
+                    fallbackBorderAlpha = 0.12f,
                 )
                 .posterCardClickable(
                     onClick = onClick,
@@ -294,6 +296,7 @@ private fun NuvioShelfSectionHeader(
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
+                letterSpacing = NetflixTokens.HeaderTracking,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

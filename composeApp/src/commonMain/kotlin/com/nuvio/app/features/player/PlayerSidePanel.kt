@@ -1,7 +1,9 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -84,8 +86,8 @@ internal fun PlayerSidePanel(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(200)),
-        exit = fadeOut(tween(160)),
+        enter = fadeIn(OnyxPanelFadeSpring),
+        exit = fadeOut(OnyxPanelFadeSpring),
         modifier = modifier,
     ) {
         BoxWithConstraints(
@@ -112,8 +114,8 @@ internal fun PlayerSidePanel(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .animateEnterExit(
-                        enter = slideInHorizontally(tween(250)) { it * slideDirection },
-                        exit = slideOutHorizontally(tween(200)) { it * slideDirection },
+                        enter = slideInHorizontally(OnyxPanelSlideSpring) { it * slideDirection },
+                        exit = slideOutHorizontally(OnyxPanelSlideSpring) { it * slideDirection },
                     )
                     .width(resolvedWidth)
                     .fillMaxHeight()
@@ -304,3 +306,16 @@ private fun AddonFilterChip(
         }
     }
 }
+
+/** Onyx interruptible spring for player side panels (Episodes, Sources): critically damped, no bounce. */
+internal val OnyxPanelSlideSpring = spring<IntOffset>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 420f,
+    visibilityThreshold = IntOffset(1, 1),
+)
+
+/** Matching spring for panel scrim fades. */
+internal val OnyxPanelFadeSpring = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 420f,
+)

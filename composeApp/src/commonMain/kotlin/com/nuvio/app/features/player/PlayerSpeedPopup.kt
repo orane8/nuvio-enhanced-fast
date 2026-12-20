@@ -1,5 +1,13 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -14,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,47 +48,67 @@ internal fun PlayerSpeedPopup(
     onSpeedSelected: (Float) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (!visible) return
+    // Keep the popup composed while the exit spring plays, and let a re-open mid-exit
+    // reverse smoothly (interruptible spring).
+    val visibilityState = remember { MutableTransitionState(false) }
+    visibilityState.targetState = visible
+    if (!visible && visibilityState.isIdle && !visibilityState.currentState) return
     val gapPx = with(LocalDensity.current) { 8.dp.roundToPx() }
     val positionProvider = remember(gapPx) { AboveAnchorPositionProvider(gapPx) }
     val accent = MaterialTheme.nuvio.colors.accent
+    val enterSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+    val exitSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
 
     Popup(
         popupPositionProvider = positionProvider,
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
-        Column(
-            modifier = Modifier
-                .width(76.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .ambientLiquidGlass(
-                    shape = RoundedCornerShape(14.dp),
-                    tint = Color.Black.copy(alpha = 0.45f),
-                    fallback = Color.Black.copy(alpha = 0.6f),
-                    blurRadius = 16.dp,
-                    refractionHeight = 10.dp,
-                    refractionAmount = 18.dp,
-                )
-                .padding(vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        AnimatedVisibility(
+            visibleState = visibilityState,
+            enter = fadeIn(enterSpring) + scaleIn(
+                animationSpec = enterSpring,
+                initialScale = 0.86f,
+                transformOrigin = TransformOrigin(0.5f, 1f),
+            ),
+            exit = fadeOut(exitSpring) + scaleOut(
+                animationSpec = exitSpring,
+                targetScale = 0.90f,
+                transformOrigin = TransformOrigin(0.5f, 1f),
+            ),
         ) {
-            PlayerPlaybackSpeedOptions.asReversed().forEach { speed ->
-                val selected = abs(currentSpeed - speed) < 0.01f
-                Text(
-                    text = formatPlaybackSpeedLabel(speed),
-                    color = if (selected) accent else Color.White,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(horizontal = 6.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent)
-                        .clickable { onSpeedSelected(speed) }
-                        .padding(vertical = 6.dp)
-                        .width(64.dp),
-                )
+            Column(
+                modifier = Modifier
+                    .width(76.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .ambientLiquidGlass(
+                        shape = RoundedCornerShape(14.dp),
+                        tint = Color.Black.copy(alpha = 0.45f),
+                        fallback = Color.Black.copy(alpha = 0.6f),
+                        blurRadius = 16.dp,
+                        refractionHeight = 10.dp,
+                        refractionAmount = 18.dp,
+                    )
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PlayerPlaybackSpeedOptions.asReversed().forEach { speed ->
+                    val selected = abs(currentSpeed - speed) < 0.01f
+                    Text(
+                        text = formatPlaybackSpeedLabel(speed),
+                        color = if (selected) accent else Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(horizontal = 6.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                            .clickable { onSpeedSelected(speed) }
+                            .padding(vertical = 6.dp)
+                            .width(64.dp),
+                    )
+                }
             }
         }
     }

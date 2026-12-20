@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.NetflixTokens
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaExternalRating
 import com.nuvio.app.features.details.formatRuntimeForDisplay
@@ -111,7 +112,7 @@ fun DetailMetaInfo(
         if (compactCredits) {
             // Onyx / Netflix iOS phone: muted "Cast:" / "Director:" lines right under the synopsis.
             val creditStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp)
-            val creditColor = Color(0xFF8C8C8C)
+            val creditColor = NetflixTokens.TextCredits
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 if (meta.cast.isNotEmpty()) {
                     Text(

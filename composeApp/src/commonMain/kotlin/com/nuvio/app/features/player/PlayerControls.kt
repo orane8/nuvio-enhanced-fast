@@ -253,10 +253,11 @@ internal fun PlayerControlsShell(
                 .height(160.dp)
                 .align(Alignment.TopCenter)
                 .background(
+                    // Onyx eased top scrim: smoothstep-like multi-stop fade.
                     Brush.verticalGradient(
-                        colors = listOf(
+                        colorStops = onyxEasedScrimStops(
                             Color.Black.copy(alpha = if (glassActive) 0.35f else 0.7f),
-                            Color.Transparent,
+                            fromTop = true,
                         ),
                     ),
                 ),
@@ -268,9 +269,9 @@ internal fun PlayerControlsShell(
                 .height(if (useLegacyLayout) 220.dp else 260.dp)
                 .align(Alignment.BottomCenter)
                 .background(
+                    // Onyx eased bottom scrim: smoothstep-like multi-stop fade.
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
+                        colorStops = onyxEasedScrimStops(
                             Color.Black.copy(
                                 alpha = when {
                                     useLegacyLayout && glassActive -> 0.35f
@@ -279,6 +280,7 @@ internal fun PlayerControlsShell(
                                     else -> 0.8f
                                 },
                             ),
+                            fromTop = false,
                         ),
                     ),
                 ),
@@ -1316,10 +1318,7 @@ internal fun LockedPlayerOverlay(
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.72f),
-                        ),
+                        colorStops = onyxEasedScrimStops(Color.Black.copy(alpha = 0.72f), fromTop = false),
                     ),
                 ),
         )
@@ -1583,5 +1582,23 @@ private fun NetflixPlayerBottomBar(
             onLiveChannelsClick = onLiveChannelsClick,
             onInteraction = onInteraction,
         )
+    }
+}
+
+/**
+ * Onyx eased scrim stops: a smoothstep-shaped ramp between transparent and [edge], so player
+ * overlays fade without the visible band a plain 2-stop linear gradient leaves.
+ * [fromTop] = true fades from [edge] at the top to transparent at the bottom.
+ */
+internal fun onyxEasedScrimStops(edge: Color, fromTop: Boolean): Array<Pair<Float, Color>> {
+    val ramp = floatArrayOf(0f, 0.15f, 0.30f, 0.45f, 0.60f, 0.75f, 0.88f, 1f)
+    val eased = FloatArray(ramp.size) { i ->
+        val t = ramp[i]
+        t * t * (3f - 2f * t)
+    }
+    return Array(ramp.size) { i ->
+        val position = ramp[i]
+        val strength = if (fromTop) 1f - eased[i] else eased[i]
+        position to edge.copy(alpha = edge.alpha * strength)
     }
 }

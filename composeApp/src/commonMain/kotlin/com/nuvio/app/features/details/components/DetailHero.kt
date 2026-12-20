@@ -259,12 +259,16 @@ fun DetailHero(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
+                                    // Onyx eased scrim: smoothstep-like multi-stop ramp (no visible band).
                                     0.00f to Color.Transparent,
-                                    0.16f to bottomGradientColor.copy(alpha = 0.04f),
-                                    0.32f to bottomGradientColor.copy(alpha = 0.14f),
-                                    0.50f to bottomGradientColor.copy(alpha = 0.34f),
-                                    0.68f to bottomGradientColor.copy(alpha = 0.62f),
-                                    0.84f to bottomGradientColor.copy(alpha = 0.84f),
+                                    0.12f to bottomGradientColor.copy(alpha = 0.02f),
+                                    0.24f to bottomGradientColor.copy(alpha = 0.07f),
+                                    0.36f to bottomGradientColor.copy(alpha = 0.17f),
+                                    0.48f to bottomGradientColor.copy(alpha = 0.31f),
+                                    0.60f to bottomGradientColor.copy(alpha = 0.48f),
+                                    0.72f to bottomGradientColor.copy(alpha = 0.66f),
+                                    0.84f to bottomGradientColor.copy(alpha = 0.83f),
+                                    0.93f to bottomGradientColor.copy(alpha = 0.94f),
                                     1.00f to bottomGradientColor,
                                 ),
                             ),
@@ -317,7 +321,7 @@ fun DetailHero(
                             if (metaParts.isNotEmpty()) {
                                 Text(
                                     text = metaParts.joinToString(" \u00b7 "),
-                                    color = Color(0xFFBCBCBC),
+                                    color = NetflixTokens.TextSecondaryBright,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,

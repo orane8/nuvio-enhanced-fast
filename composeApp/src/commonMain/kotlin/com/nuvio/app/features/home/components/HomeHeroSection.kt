@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import com.nuvio.app.core.ui.NetflixTokens
+import com.nuvio.app.core.ui.onyxPressScale
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.library.toLibraryItem
@@ -311,6 +312,7 @@ internal fun HomeHeroSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(cardInsetModifier)
+                .onyxPressScale(enabled = isCardStyle && onItemClick != null)
                 .homeHeroPagerGesture(
                     pagerState = pagerState,
                     itemCount = items.size,
@@ -646,21 +648,30 @@ internal fun HomeHeroSection(
                         // titled poster (no clean TMDB textless poster or backdrop available).
                         val cardHasBakedInTitle = !currentHeroArtwork.isCleanArtwork && !trailerActive
                         val cardScrimStops = if (cardHasBakedInTitle) {
+                            // Onyx eased scrim (smoothstep-like ramp) instead of an abrupt dark band.
                             arrayOf(
-                                0.0f to Color.Transparent,
-                                0.82f to Color.Transparent,
-                                0.86f to Color.Black.copy(alpha = 0.72f),
-                                0.90f to Color.Black.copy(alpha = 0.96f),
-                                1.0f to Color.Black,
+                                0.00f to Color.Transparent,
+                                0.62f to Color.Transparent,
+                                0.70f to Color.Black.copy(alpha = 0.10f),
+                                0.77f to Color.Black.copy(alpha = 0.30f),
+                                0.83f to Color.Black.copy(alpha = 0.56f),
+                                0.89f to Color.Black.copy(alpha = 0.80f),
+                                0.95f to Color.Black.copy(alpha = 0.94f),
+                                1.00f to Color.Black,
                             )
                         } else {
+                            // Onyx eased scrim (smoothstep-like ramp) instead of an abrupt dark band.
                             arrayOf(
-                                0.0f to Color.Transparent,
-                                0.56f to Color.Transparent,
-                                0.72f to Color.Black.copy(alpha = 0.45f),
-                                0.85f to Color.Black.copy(alpha = 0.88f),
-                                0.94f to Color.Black.copy(alpha = 0.97f),
-                                1.0f to Color.Black,
+                                0.00f to Color.Transparent,
+                                0.48f to Color.Transparent,
+                                0.56f to Color.Black.copy(alpha = 0.05f),
+                                0.64f to Color.Black.copy(alpha = 0.16f),
+                                0.72f to Color.Black.copy(alpha = 0.34f),
+                                0.80f to Color.Black.copy(alpha = 0.56f),
+                                0.87f to Color.Black.copy(alpha = 0.76f),
+                                0.93f to Color.Black.copy(alpha = 0.90f),
+                                0.97f to Color.Black.copy(alpha = 0.97f),
+                                1.00f to Color.Black,
                             )
                         }
                         Box(
@@ -752,7 +763,7 @@ internal fun HomeHeroSection(
                             if (genreLine.isNotBlank()) {
                                 Text(
                                     text = genreLine,
-                                    color = Color.White.copy(alpha = 0.88f),
+                                    color = NetflixTokens.TextSecondaryBright,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
@@ -772,6 +783,7 @@ internal fun HomeHeroSection(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(42.dp)
+                                        .onyxPressScale()
                                         .clip(RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius))
                                         .background(Color.White)
                                         .clickable(enabled = onItemClick != null) {
@@ -799,8 +811,14 @@ internal fun HomeHeroSection(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(42.dp)
+                                        .onyxPressScale()
                                         .clip(RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius))
                                         .background(Color(0xD9262626))
+                                        .border(
+                                            NetflixTokens.HairlineWidth,
+                                            NetflixTokens.Hairline,
+                                            RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius),
+                                        )
                                         .clickable {
                                             coroutineScope.launch {
                                                 runCatching {
