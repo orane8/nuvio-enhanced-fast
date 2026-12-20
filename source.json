@@ -17,6 +17,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.9.12",
+          "buildVersion": "176",
+          "date": "2026-12-20T03:38:37Z",
+          "localizedDescription": "v1.1.0-beta.9-fast-9: Netflix iOS-style UI fixes.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-fast-9/nuvio-enhanced-1.1.0-beta.9-fast-9.ipa",
+          "size": 107558782,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.0-beta.9.13",
           "buildVersion": "177",
           "date": "2026-12-20T03:31:27Z",
@@ -50,15 +59,6 @@
           "localizedDescription": "Onyx 1.1.0-beta.9.10: Rebranded to Onyx with faceted gem icon, Netflix-style player controls, and cleaner Details screen.",
           "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-onyx-1/onyx-1.1.0-beta.9.10-release.ipa",
           "size": 98064693,
-          "minOSVersion": "16.0"
-        },
-        {
-          "version": "1.1.0-beta.9.9",
-          "buildVersion": "173",
-          "date": "2026-12-19T16:02:11Z",
-          "localizedDescription": "v1.1.0-beta.9-fast-9: Netflix iOS-style UI fixes.",
-          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-fast-9/nuvio-enhanced-1.1.0-beta.9-fast-9.ipa",
-          "size": 90686012,
           "minOSVersion": "16.0"
         },
         {
@@ -116,10 +116,10 @@
           "minOSVersion": "16.0"
         }
       ],
-      "version": "1.1.0-beta.9.13",
-      "versionDate": "2026-12-20T03:31:27Z",
-      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-onyx-4/onyx-1.1.0-beta.9.13-release.ipa",
-      "size": 107563829
+      "version": "1.1.0-beta.9.12",
+      "versionDate": "2026-12-20T03:38:37Z",
+      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9-fast-9/nuvio-enhanced-1.1.0-beta.9-fast-9.ipa",
+      "size": 107558782
     }
   ],
   "news": []
