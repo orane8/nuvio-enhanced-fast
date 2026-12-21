@@ -17,6 +17,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.9.15",
+          "buildVersion": "179",
+          "date": "2026-12-21T19:47:04Z",
+          "localizedDescription": "Onyx 1.1.0-beta.9.15 (build 179).",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.15/onyx-1.1.0-beta.9.15-release.ipa",
+          "size": 107755163,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.0-beta.9.14",
           "buildVersion": "178",
           "date": "2026-12-21T15:30:46Z",
@@ -125,10 +134,10 @@
           "minOSVersion": "16.0"
         }
       ],
-      "version": "1.1.0-beta.9.14",
-      "versionDate": "2026-12-21T15:30:46Z",
-      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.14/onyx-1.1.0-beta.9.14-release.ipa",
-      "size": 107583349
+      "version": "1.1.0-beta.9.15",
+      "versionDate": "2026-12-21T19:47:04Z",
+      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.15/onyx-1.1.0-beta.9.15-release.ipa",
+      "size": 107755163
     }
   ],
   "news": []
