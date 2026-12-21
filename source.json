@@ -17,6 +17,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.9.18",
+          "buildVersion": "182",
+          "date": "2026-12-21T22:58:56Z",
+          "localizedDescription": "Onyx 1.1.0-beta.9.18 (build 182): playback lock-in fix so the black loading screen never returns once video starts, stops mid-playback auto-switching, and retries resolved stream URLs on iOS stall recovery.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.18/onyx-1.1.0-beta.9.18-release.ipa",
+          "size": 144064151,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.0-beta.9.17",
           "buildVersion": "181",
           "date": "2026-12-21T21:58:31Z",
