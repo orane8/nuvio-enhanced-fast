@@ -553,7 +553,7 @@ final class MPVPlayerViewController: UIViewController {
     private var throttledLogEntries: [String: ThrottledLogEntry] = [:]
 
     var audioTracks: [TrackInfo] = []
-    static let baseDemuxerLavfOptions = "protocol_whitelist=[file,crypto,data,http,https,tcp,tls],reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5,rw_timeout=12000000"
+    static let baseDemuxerLavfOptions = "protocol_whitelist=[file,crypto,data,http,https,tcp,tls],reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5,rw_timeout=12000000,allowed_extensions=ALL"
     private static let httpReconnectLavfOptions = "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5"
     var demuxerLavfOptions = MPVPlayerViewController.baseDemuxerLavfOptions
     private var activeRequestUsesFastProbe = false
@@ -1276,15 +1276,20 @@ final class MPVPlayerViewController: UIViewController {
         return lower.hasPrefix("http://") || lower.hasPrefix("https://")
     }
 
+    private static func withAllowedExtensions(_ options: String) -> String {
+        if options.contains("allowed_extensions=") { return options }
+        return "\(options),allowed_extensions=ALL"
+    }
+
     private static func mergedDemuxerLavfOptions(for urlString: String, requested: String) -> String {
         let trimmed = requested.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             return baseDemuxerLavfOptions
         }
         if isNetworkHttpUrl(urlString) && !trimmed.contains("reconnect=") {
-            return "\(trimmed),\(httpReconnectLavfOptions)"
+            return withAllowedExtensions("\(trimmed),\(httpReconnectLavfOptions)")
         }
-        return trimmed
+        return withAllowedExtensions(trimmed)
     }
 
     private func startLoad(_ request: PendingLoadRequest, useFastProbe: Bool = true) {
@@ -1302,7 +1307,7 @@ final class MPVPlayerViewController: UIViewController {
         )
         activeRequestHeaders = sanitizedHeaders
         applyRequestHeaders(sanitizedHeaders)
-        setStringProperty("demuxer-lavf-probesize", applyFastProbe ? "1572864" : "0")
+        setStringProperty("demuxer-lavf-probesize", applyFastProbe ? "1572864" : "5000000")
         setStringProperty("demuxer-lavf-analyzeduration", applyFastProbe ? "1.5" : "0")
         setStringProperty("hls-bitrate", isHls ? "min" : "max")
         setStringProperty(
