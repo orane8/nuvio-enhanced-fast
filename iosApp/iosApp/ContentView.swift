@@ -1115,7 +1115,7 @@ final class AppNavigationCoordinator: ObservableObject {
         [homeCoordinator, searchCoordinator, libraryCoordinator, liveTvCoordinator, settingsCoordinator]
     }
 
-    /// Netflix iOS-style 3-tab bar: Home | Live TV | My Nuvio.
+    /// Netflix iOS-style 3-tab bar: Home | Live TV | My Onyx.
     /// Search stays mounted (see searchOverlay) and is opened from the header magnifier.
     var availableTabs: [NuvioAppTab] {
         [.home, .liveTv, .settings]
@@ -1238,7 +1238,7 @@ final class AppNavigationCoordinator: ObservableObject {
             .search: search,
             .library: library,
             .liveTv: "Live TV",
-            .settings: "My Nuvio",
+            .settings: "My Onyx",
         ]
         localizedSwitchProfileTitle = switchProfile
         localizedAddProfileTitle = addProfile
