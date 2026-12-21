@@ -12,7 +12,7 @@
     <string name="settings_wetrakr_connected_description">Sinkronkan daftar, riwayat tontonan, rating, scrobble, dan Lanjutkan Menonton dengan WeTrakr.</string>
     <string name="settings_wetrakr_sign_in_description">Hubungkan WeTrakr untuk menyinkronkan daftar, riwayat tontonan, rating, scrobble, dan Lanjutkan Menonton.</string>
     <string name="settings_wetrakr_finish_sign_in">Selesaikan proses masuk</string>
-    <string name="settings_wetrakr_approval_description">Buka halaman aktivasi WeTrakr dan masukkan kode ini. Nuvio terhubung otomatis setelah Anda menyetujuinya.</string>
+    <string name="settings_wetrakr_approval_description">Buka halaman aktivasi WeTrakr dan masukkan kode ini. Onyx terhubung otomatis setelah Anda menyetujuinya.</string>
     <string name="settings_wetrakr_open_login">Buka halaman aktivasi</string>
     <string name="settings_wetrakr_disconnect">Putuskan WeTrakr</string>
     <string name="settings_wetrakr_missing_credentials">Koneksi WeTrakr tidak tersedia di build ini.</string>

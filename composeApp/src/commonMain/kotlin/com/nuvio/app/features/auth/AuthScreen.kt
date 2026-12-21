@@ -122,9 +122,9 @@ import nuvio.composeapp.generated.resources.compose_auth_terms_prefix
 import nuvio.composeapp.generated.resources.compose_auth_welcome_back
 import org.jetbrains.compose.resources.stringResource
 
-internal val AuthTextPrimary = Color(0xFFF5F7F8)
-internal val AuthTextSecondary = Color(0xFF969CA3)
-private val AuthTextMuted = Color(0xFF6E7178)
+internal val AuthTextPrimary = Color(0xFFFFFFFF)
+internal val AuthTextSecondary = Color(0xFFC9C9CF)
+private val AuthTextMuted = Color(0xFFB4B4BB)
 private val AuthPrimaryButtonBackground = Color(0xFFF5F5F5)
 private val AuthPrimaryButtonText = Color(0xFF111111)
 internal val AuthFieldBackground = Color.White.copy(alpha = 0.04f)
@@ -546,10 +546,7 @@ private fun AuthLargeLayout(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start,
         ) {
-            AppBrandWordmark(
-                contentDescription = null,
-                modifier = Modifier.height(60.dp * scale),
-            )
+            OnyxAuthWordmark(logoHeight = 60.dp * scale)
             Spacer(modifier = Modifier.height(32.dp * scale))
             Text(
                 text = stringResource(Res.string.compose_auth_tagline),
@@ -646,10 +643,7 @@ private fun AuthBrandLockup(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppBrandWordmark(
-            contentDescription = null,
-            modifier = Modifier.height(logoHeight),
-        )
+        OnyxAuthWordmark(logoHeight = logoHeight)
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = stringResource(Res.string.compose_auth_tagline),
@@ -1173,51 +1167,57 @@ internal fun AuthSecondaryButton(
     }
 }
 
-private fun Modifier.authGradientBackground(largeScreen: Boolean): Modifier = drawWithCache {
-    val angleDegrees = if (largeScreen) 122.0 else 148.0
-    val angleRadians = angleDegrees * PI / 180.0
-    val directionX = sin(angleRadians).toFloat()
-    val directionY = (-cos(angleRadians)).toFloat()
-    val halfLength = (abs(size.width * directionX) + abs(size.height * directionY)) / 2f
-    val center = Offset(size.width / 2f, size.height / 2f)
-    val start = Offset(
-        x = center.x - directionX * halfLength,
-        y = center.y - directionY * halfLength,
-    )
-    val end = Offset(
-        x = center.x + directionX * halfLength,
-        y = center.y + directionY * halfLength,
-    )
-    val colorStops = if (largeScreen) {
-        arrayOf(
-            0f to Color(0xFF21113B),
-            0.14f to Color(0xFF21113B),
-            0.26f to Color(0xFF1A0E2F),
-            0.36f to Color(0xFF130A23),
-            0.48f to Color(0xFF0A060F),
-            0.60f to Color(0xFF050408),
-            0.70f to Color.Black,
-            1f to Color.Black,
-        )
-    } else {
-        arrayOf(
-            0f to Color(0xFF21113B),
-            0.12f to Color(0xFF21113B),
-            0.24f to Color(0xFF1A0E2F),
-            0.34f to Color(0xFF130A23),
-            0.44f to Color(0xFF0A060F),
-            0.58f to Color(0xFF050408),
-            0.64f to Color.Black,
-            1f to Color.Black,
+@Composable
+private fun OnyxAuthWordmark(logoHeight: Dp) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(logoHeight)
+                .clip(RoundedCornerShape(logoHeight * 0.28f))
+                .background(Color(0xFFE50914)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "O",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = (logoHeight.value * 0.52f).sp,
+            )
+        }
+        Text(
+            text = "Onyx",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = (logoHeight.value * 0.72f).sp,
+            letterSpacing = (-0.4).sp,
         )
     }
-    val brush = Brush.linearGradient(
-        colorStops = colorStops,
-        start = start,
-        end = end,
+}
+
+private fun Modifier.authGradientBackground(largeScreen: Boolean): Modifier = drawWithCache {
+    val brush = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0f to Color(0xFF1A0507),
+            0.22f to Color(0xFF0C0203),
+            0.48f to Color.Black,
+            1f to Color.Black,
+        ),
     )
     onDrawBehind {
+        drawRect(Color.Black)
         drawRect(brush = brush)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFE50914).copy(alpha = 0.22f), Color.Transparent),
+                center = Offset(size.width / 2f, size.height * 0.16f),
+                radius = size.minDimension * 0.72f,
+            ),
+            radius = size.minDimension * 0.72f,
+            center = Offset(size.width / 2f, size.height * 0.16f),
+        )
     }
 }
 
