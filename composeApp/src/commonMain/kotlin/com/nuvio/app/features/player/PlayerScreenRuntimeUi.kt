@@ -1077,6 +1077,11 @@ private fun BoxScope.RenderPlaybackOverlays(
                     openSourcesPanel()
                 }
             } else null,
+            onTryNextSource = if (!isLiveTvPlayback && activeVideoId != null) {
+                {
+                    tryNextSourceManually(openSourcesPanelOnFailure = { openSourcesPanel() })
+                }
+            } else null,
             bufferingSpeedLabel = networkSpeedText,
         )
     }

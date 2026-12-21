@@ -629,6 +629,7 @@ fun LibraryScreen(
                     showServers = hasServers,
                     onModeSelected = LibraryDisplaySettingsRepository::setViewMode,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = if (embeddedInHub) 10.dp else 0.dp),
+                    compactPills = embeddedInHub,
                     trailingActions = {
                         if (embeddedInHub && sourceMode.showsLibrarySections) {
                             val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
@@ -671,9 +672,8 @@ fun LibraryScreen(
                                 )
                             }
                         }
-                        if (embeddedInHub && onDownloadsClick != null) {
-                            LibraryDownloadsButton(onClick = onDownloadsClick)
-                        }
+                        // The Download shortcut lives in the My Onyx header, so the filter row only
+                        // keeps Grid + Calendar to leave the Saved / Downloaded / Cloud pills room.
                     },
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -1232,6 +1232,7 @@ private fun LibrarySourceSwitch(
     showServers: Boolean,
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
+    compactPills: Boolean = false,
     trailingActions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -1245,16 +1246,19 @@ private fun LibrarySourceSwitch(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LibraryChip(
+                compact = compactPills,
                 label = stringResource(Res.string.library_source_saved),
                 selected = selectedMode == LibraryViewMode.Saved,
                 onClick = { onModeSelected(LibraryViewMode.Saved) },
             )
             LibraryChip(
+                compact = compactPills,
                 label = stringResource(Res.string.library_source_downloaded),
                 selected = selectedMode == LibraryViewMode.Downloaded,
                 onClick = { onModeSelected(LibraryViewMode.Downloaded) },
             )
             LibraryChip(
+                compact = compactPills,
                 label = stringResource(Res.string.library_source_cloud),
                 selected = selectedMode == LibraryViewMode.Cloud,
                 onClick = { onModeSelected(LibraryViewMode.Cloud) },
@@ -1386,6 +1390,7 @@ private fun LibraryChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
+    compact: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
@@ -1405,7 +1410,7 @@ private fun LibraryChip(
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             } else {
-                Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                Modifier.padding(horizontal = if (compact) 12.dp else 14.dp, vertical = 8.dp)
             },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (expanded) Arrangement.Center else Arrangement.spacedBy(6.dp),

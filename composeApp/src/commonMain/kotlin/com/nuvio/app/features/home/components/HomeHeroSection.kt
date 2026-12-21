@@ -653,11 +653,11 @@ internal fun HomeHeroSection(
                             arrayOf(
                                 0.00f to Color.Transparent,
                                 0.62f to Color.Transparent,
-                                0.70f to Color.Black.copy(alpha = 0.10f),
-                                0.77f to Color.Black.copy(alpha = 0.30f),
-                                0.83f to Color.Black.copy(alpha = 0.56f),
-                                0.89f to Color.Black.copy(alpha = 0.80f),
-                                0.95f to Color.Black.copy(alpha = 0.94f),
+                                0.70f to Color.Black.copy(alpha = 0.16f),
+                                0.77f to Color.Black.copy(alpha = 0.40f),
+                                0.83f to Color.Black.copy(alpha = 0.66f),
+                                0.89f to Color.Black.copy(alpha = 0.86f),
+                                0.95f to Color.Black.copy(alpha = 0.96f),
                                 1.00f to Color.Black,
                             )
                         } else {
@@ -665,12 +665,12 @@ internal fun HomeHeroSection(
                             arrayOf(
                                 0.00f to Color.Transparent,
                                 0.48f to Color.Transparent,
-                                0.56f to Color.Black.copy(alpha = 0.05f),
-                                0.64f to Color.Black.copy(alpha = 0.16f),
-                                0.72f to Color.Black.copy(alpha = 0.34f),
-                                0.80f to Color.Black.copy(alpha = 0.56f),
-                                0.87f to Color.Black.copy(alpha = 0.76f),
-                                0.93f to Color.Black.copy(alpha = 0.90f),
+                                0.56f to Color.Black.copy(alpha = 0.10f),
+                                0.64f to Color.Black.copy(alpha = 0.26f),
+                                0.72f to Color.Black.copy(alpha = 0.46f),
+                                0.80f to Color.Black.copy(alpha = 0.68f),
+                                0.87f to Color.Black.copy(alpha = 0.84f),
+                                0.93f to Color.Black.copy(alpha = 0.94f),
                                 0.97f to Color.Black.copy(alpha = 0.97f),
                                 1.00f to Color.Black,
                             )

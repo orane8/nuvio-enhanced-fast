@@ -6,6 +6,8 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingCardDisplayRepositor
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -102,7 +108,7 @@ internal fun continueWatchingSectionHeightEstimate(
     val headerHeight = NuvioTokens.Space.s40
     val headerToRowGap = NuvioTokens.Space.s8 + NuvioTokens.Space.s2
     val rowHeight = when (style) {
-        ContinueWatchingSectionStyle.Card -> continueWatchingLandscapeCardHeight(basePosterWidthDp)
+        ContinueWatchingSectionStyle.Card -> (basePosterWidthDp * 3f / 2f).dp + 40.dp
         ContinueWatchingSectionStyle.Wide -> layout.wideCardHeight
         ContinueWatchingSectionStyle.Poster -> layout.posterCardHeight + layout.posterTitleBlockHeight
     }
@@ -676,6 +682,7 @@ private fun continueWatchingLandscapeCardMetrics(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueWatchingCard(
     item: ContinueWatchingItem,
@@ -684,13 +691,19 @@ private fun ContinueWatchingCard(
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
 ) {
+    // Netflix iOS Continue Watching: vertical 2:3 poster, centered frosted Play circle,
+    // red progress bar flush with the poster bottom, and a dark action strip with
+    // episode / time-left info plus Info and More actions.
     val posterCardStyle = rememberPosterCardStyleUiState()
-    val cardMetrics = remember(posterCardStyle.widthDp, posterCardStyle.cornerRadiusDp) {
-        continueWatchingLandscapeCardMetrics(
-            basePosterWidthDp = posterCardStyle.widthDp,
-            cornerRadiusDp = posterCardStyle.cornerRadiusDp,
-        )
-    }
+    val cardWidth = posterCardStyle.widthDp.dp
+    val posterHeight = (posterCardStyle.widthDp * 3f / 2f).dp
+    val cardShape = RoundedCornerShape(10.dp)
+    val imageUrl = item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
+    val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
+        blurUnwatchedEpisodes = blurNextUp,
+        useEpisodeThumbnails = useEpisodeThumbnails,
+        artworkUrl = imageUrl,
+    )
     val todayIsoDate = CurrentDateProvider.todayIsoDate()
     val airDateText = if (item.isPremiere) {
         computePremiereBadgeText(item.released, todayIsoDate)
@@ -699,162 +712,151 @@ private fun ContinueWatchingCard(
     } else {
         null
     }
-    val preferBackdropForNextUp = item.isNextUp && airDateText != null && !item.isReleaseAlert
-    val imageUrl = item.continueWatchingCardArtworkUrl(
-        useEpisodeThumbnails = useEpisodeThumbnails,
-        preferBackdropForNextUp = preferBackdropForNextUp,
-    )
-    val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
-        blurUnwatchedEpisodes = blurNextUp,
-        useEpisodeThumbnails = useEpisodeThumbnails,
-        artworkUrl = imageUrl,
-    )
     val episodeCode = if (item.seasonNumber != null && item.episodeNumber != null) {
-        stringResource(Res.string.streams_episode_badge, item.seasonNumber, item.episodeNumber)
+        "S${item.seasonNumber}:E${item.episodeNumber}"
     } else {
         null
     }
-    val episodeTitle = localizedEpisodeTitle(item.episodeTitle, item.episodeNumber) ?: airDateText
-    val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val badgeBackground = continueWatchingBadgeBackground(item)
-    val cardDisplay by ContinueWatchingCardDisplayRepository.uiState.collectAsState()
-    LaunchedEffect(Unit) { ContinueWatchingCardDisplayRepository.ensureLoaded() }
-    val showCardText = cardDisplay.showTitle
+    val statusText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
+    val stripLabel = episodeCode ?: item.title
 
-    Box(
+    Column(
         modifier = Modifier
-            .width(cardMetrics.width)
-            .aspectRatio(PosterLandscapeAspectRatio)
+            .width(cardWidth)
             .onyxPressScale(enabled = onClick != null || onLongClick != null)
-            .clip(RoundedCornerShape(cardMetrics.cornerRadius))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .nuvioCardDepth(
-                shape = RoundedCornerShape(cardMetrics.cornerRadius),
-                surface = NuvioCardDepthSurface.ContinueWatching,
-                fallbackBorderAlpha = 0.12f,
-            )
-            .posterCardClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-                zoomImageUrl = imageUrl,
-                zoomCornerRadius = cardMetrics.cornerRadius,
-            ),
+            .clip(cardShape)
+            .background(Color(0xFF161618))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape),
     ) {
-        if (imageUrl != null) {
-            val cwFallbackUrl = item.fallbackUrlForArtwork(imageUrl)
-            val cwImageModel = continuewatchingImageModel(
-                imageUrl = cloudLibraryDisplayArtworkUrl(imageUrl),
-                fallbackUrl = cwFallbackUrl,
-            )
-            AsyncImage(
-                model = cwImageModel,
-                contentDescription = item.title,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier)
-                    .drawWithContent {
-                        drawContent()
-                        if (!showCardText) return@drawWithContent
-
-                        val startY = size.height * 0.45f
-                        val gradient = Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Transparent,
-                                0.60f to backgroundColor.copy(alpha = 0.70f),
-                                1.0f to backgroundColor.copy(alpha = 0.95f),
-                            ),
-                            startY = startY,
-                            endY = size.height,
-                        )
-
-                        drawRect(
-                            brush = gradient,
-                            topLeft = Offset(-2f, startY),
-                            size = Size(size.width + 4f, (size.height - startY) + 4f),
-                        )
-                    },
-                contentScale = ContentScale.Crop,
-            )
-        }
-        if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
-        if (showCardText) Column(
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(cardMetrics.contentPadding),
-            verticalArrangement = Arrangement.spacedBy(cardMetrics.textGap),
-        ) {
-            if (episodeCode != null) {
-                Text(
-                    text = episodeCode,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = cardMetrics.metaTextSize,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = cardMetrics.titleTextSize,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (episodeTitle != null) {
-                Text(
-                    text = episodeTitle,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = cardMetrics.metaTextSize,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (cardDisplay.showStatusBadge) Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(cardMetrics.badgeInset)
-                .clip(ContinueWatchingStatusBadgeShape)
-                .background(badgeBackground)
-                .padding(
-                    horizontal = cardMetrics.badgeHorizontalPadding,
-                    vertical = cardMetrics.badgeVerticalPadding,
+                .fillMaxWidth()
+                .height(posterHeight)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .posterCardClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    zoomImageUrl = imageUrl,
+                    zoomCornerRadius = 10.dp,
                 ),
         ) {
-            Text(
-                text = badgeText,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = cardMetrics.badgeTextSize,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = Color.White,
-                maxLines = 1,
-            )
-        }
-        if (item.progressFraction > 0f) {
-            // Netflix Continue Watching: full-width red progress bar flush with the card bottom.
+            if (imageUrl != null) {
+                val cwFallbackUrl = item.fallbackUrlForArtwork(imageUrl)
+                val cwImageModel = continuewatchingImageModel(
+                    imageUrl = cloudLibraryDisplayArtworkUrl(imageUrl),
+                    fallbackUrl = cwFallbackUrl,
+                )
+                AsyncImage(
+                    model = cwImageModel,
+                    contentDescription = item.title,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
+                    contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
+                )
+            }
+            if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
+            // Centered translucent play circle with a crisp white ring.
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(Color(0xFF404040)),
+                    .align(Alignment.Center)
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .border(2.dp, Color.White.copy(alpha = 0.92f), CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            if (item.progressFraction > 0f) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(item.progressFraction.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .background(NetflixTokens.Red),
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.5.dp)
+                        .background(Color(0xFF3A3A3C)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(item.progressFraction.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(Color(0xFFE50914)),
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .background(Color(0xFF161618))
+                .padding(start = 8.dp, end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (onClick != null) {
+                            Modifier.clickable(onClick = onClick)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stripLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = Color(0xFFB3B3B3),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (onLongClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onLongClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = item.title,
+                        tint = Color(0xFFD6D6D6),
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onLongClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = null,
+                        tint = Color(0xFFD6D6D6),
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
             }
         }
     }

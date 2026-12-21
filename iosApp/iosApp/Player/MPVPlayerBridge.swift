@@ -553,7 +553,7 @@ final class MPVPlayerViewController: UIViewController {
     private var throttledLogEntries: [String: ThrottledLogEntry] = [:]
 
     var audioTracks: [TrackInfo] = []
-    static let baseDemuxerLavfOptions = "protocol_whitelist=[file,crypto,data,http,https,tcp,tls],reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5"
+    static let baseDemuxerLavfOptions = "protocol_whitelist=[file,crypto,data,http,https,tcp,tls],reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5,rw_timeout=12000000"
     private static let httpReconnectLavfOptions = "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5"
     var demuxerLavfOptions = MPVPlayerViewController.baseDemuxerLavfOptions
     private var activeRequestUsesFastProbe = false
@@ -2861,7 +2861,7 @@ final class MPVPlayerViewController: UIViewController {
 
     private var startupWatchdogGeneration = 0
 
-    private static let startupTimeout: TimeInterval = 30
+    private static let startupTimeout: TimeInterval = 18
 
     private static let lowMemoryStartupTimeout: TimeInterval = 15
 

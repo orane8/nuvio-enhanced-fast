@@ -167,7 +167,10 @@ fun DetailActionButtons(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(role = Role.Button, onClick = onDownloadClick)
+                            .clickable(role = Role.Button) {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDownloadClick?.invoke()
+                        }
                             .height(buttonHeight),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
@@ -373,7 +376,10 @@ fun DetailActionButtons(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = onDownloadClick)
+                        .clickable(role = Role.Button) {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDownloadClick?.invoke()
+                        }
                         .height(buttonHeight),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -438,6 +444,7 @@ fun DetailActions(
     onSourcesClick: (() -> Unit)? = null,
     onShareClick: (() -> Unit)? = null,
 ) {
+    val saveHapticFeedback = LocalHapticFeedback.current
     val actionSet = detailActionSet(
         isSaved = isSaved,
         isWatched = isWatched,
@@ -462,7 +469,10 @@ fun DetailActions(
                     label = "My List",
                     icon = if (isSaved) Icons.Rounded.Check else Icons.Default.Add,
                     isActive = isSaved,
-                    onClick = onSaveClick,
+                    onClick = {
+                        saveHapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSaveClick()
+                    },
                     onLongClick = onSaveLongClick,
                 ),
             )
@@ -750,6 +760,7 @@ internal fun DetailIconAction(
     drawable: DrawableResource? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val iconHapticFeedback = LocalHapticFeedback.current
     Column(
         modifier = modifier
             .graphicsLayer {
@@ -759,7 +770,10 @@ internal fun DetailIconAction(
             }
             .clip(RoundedCornerShape(8.dp))
             .combinedClickable(
-                onClick = onClick,
+                onClick = {
+                    iconHapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
                 onLongClick = onLongClick,
                 role = Role.Button,
             )
@@ -807,6 +821,7 @@ private fun PlayButton(
     onPlayLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+        val playHapticFeedback = LocalHapticFeedback.current
         Surface(
             modifier = modifier.height(buttonHeight).onyxPressScale(enabled = playEnabled),
             shape = playShape,
@@ -819,6 +834,7 @@ private fun PlayButton(
                     .combinedClickable(
                         enabled = playEnabled,
                         onClick = {
+                            playHapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onPlayClick()
                         },
                         onLongClick = onPlayLongClick,
@@ -881,6 +897,7 @@ private fun NetflixDetailIconRow(
     actions: List<DetailSecondaryAction>,
     modifier: Modifier = Modifier,
 ) {
+    val netflixHapticFeedback = LocalHapticFeedback.current
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -893,7 +910,10 @@ private fun NetflixDetailIconRow(
                     .clip(RoundedCornerShape(8.dp))
                     .combinedClickable(
                         role = Role.Button,
-                        onClick = action.onClick,
+                        onClick = {
+                        netflixHapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        action.onClick()
+                    },
                         onLongClick = action.onLongClick,
                     )
                     .padding(vertical = 6.dp),

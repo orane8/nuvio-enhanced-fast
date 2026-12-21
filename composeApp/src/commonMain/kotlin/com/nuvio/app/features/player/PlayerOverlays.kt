@@ -296,6 +296,7 @@ internal fun ErrorModal(
     onDismiss: () -> Unit,
     onTryAgain: (() -> Unit)? = null,
     onChooseAnotherSource: (() -> Unit)? = null,
+    onTryNextSource: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -340,6 +341,25 @@ internal fun ErrorModal(
                             .padding(vertical = 12.dp),
                         style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.Bold),
                         color = Color.Black,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (onTryNextSource != null) {
+                Surface(
+                    modifier = Modifier
+                        .widthIn(min = 180.dp, max = 260.dp)
+                        .clickable(onClick = onTryNextSource),
+                    color = Color(0xFFE50914),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        text = "Try Next Source",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
                         textAlign = TextAlign.Center,
                     )
                 }

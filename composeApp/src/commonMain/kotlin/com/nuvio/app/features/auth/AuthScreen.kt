@@ -1,5 +1,7 @@
 package com.nuvio.app.features.auth
 
+import com.nuvio.app.core.ui.rememberOnyxDragonMarkPainter
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -103,6 +105,7 @@ import kotlin.math.cos
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.Image
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_auth_already_have_account
 import nuvio.composeapp.generated.resources.compose_auth_continue_without_account
@@ -1173,20 +1176,13 @@ private fun OnyxAuthWordmark(logoHeight: Dp) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
+        Image(
+            painter = rememberOnyxDragonMarkPainter(),
+            contentDescription = "Onyx",
             modifier = Modifier
                 .size(logoHeight)
-                .clip(RoundedCornerShape(logoHeight * 0.28f))
-                .background(Color(0xFFE50914)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "O",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = (logoHeight.value * 0.52f).sp,
-            )
-        }
+                .clip(RoundedCornerShape(logoHeight * 0.2237f)),
+        )
         Text(
             text = "Onyx",
             color = Color.White,

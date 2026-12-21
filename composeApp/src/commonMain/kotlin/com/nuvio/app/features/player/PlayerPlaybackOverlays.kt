@@ -91,6 +91,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     onDismissError: () -> Unit,
     onTryAgain: (() -> Unit)? = null,
     onChooseAnotherSource: (() -> Unit)? = null,
+    onTryNextSource: (() -> Unit)? = null,
     bufferingSpeedLabel: String? = null,
 ) {
     var skipHeightPx by remember { mutableIntStateOf(0) }
@@ -233,6 +234,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
             onDismiss = onDismissError,
             onTryAgain = onTryAgain,
             onChooseAnotherSource = onChooseAnotherSource,
+            onTryNextSource = onTryNextSource,
         )
     }
 }

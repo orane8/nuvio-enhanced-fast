@@ -243,3 +243,95 @@ internal fun nextSourceFallbackCandidate(
         activeResolverProviderId = activeResolverProviderId,
     ).readyStreams.firstOrNull()
 }
+
+
+private const val MANUAL_NEXT_SOURCE_MAX_ATTEMPTS = 6
+
+/**
+ * "Try Next Source" from the playback error overlay: plays the next available source in place,
+ * whether or not automatic source fallback is enabled and whether or not playback had started.
+ * Opens the sources panel when no other playable source can be found.
+ */
+internal fun PlayerScreenRuntime.tryNextSourceManually(openSourcesPanelOnFailure: () -> Unit) {
+    if (sourceFallbackJob?.isActive == true) return
+    val videoId = activeVideoId
+    if (videoId == null || isLiveTvPlayback) {
+        openSourcesPanelOnFailure()
+        return
+    }
+    val failedUrl = activeSourceUrl
+    val message = errorMessage
+    activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
+    val failedAddonId = activeProviderAddonId
+    val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
+    val season = activeSeasonNumber
+    val episode = activeEpisodeNumber
+    errorMessage = null
+
+    sourceFallbackJob = scope.launch {
+        var switched = false
+        try {
+            PlayerStreamsRepository.loadSources(
+                type = contentType ?: parentMetaType,
+                parentMetaId = parentMetaId,
+                videoId = videoId,
+                season = season,
+                episode = episode,
+            )
+            var polls = 0
+            var attempts = 0
+            while (attempts < MANUAL_NEXT_SOURCE_MAX_ATTEMPTS) {
+                val state = PlayerStreamsRepository.sourceState.value
+                val all = state.groups.flatMap { it.streams }
+                val next = nextSourceFallbackCandidate(
+                    streams = all,
+                    settings = playerSettingsUiState,
+                    triedKeys = sourceFallbackTriedKeys,
+                    failedAddonId = failedAddonId,
+                    failedInfoHash = failedInfoHash,
+                    isEpisode = season != null,
+                ) ?: all.firstOrNull { stream ->
+                    val key = stream.playerSourceIdentityKey()
+                    (key == null || key !in sourceFallbackTriedKeys) &&
+                        !stream.playableDirectUrl.isNullOrBlank() &&
+                        stream.playableDirectUrl != failedUrl
+                }
+                if (next == null) {
+                    val searchDone = state.emptyStateReason != null || (!state.isAnyLoading && state.groups.isNotEmpty())
+                    if (searchDone || polls >= SOURCE_FALLBACK_POLL_COUNT) break
+                    delay(SOURCE_FALLBACK_POLL_INTERVAL_MS)
+                    polls++
+                    continue
+                }
+                next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
+                attempts++
+                val playable = if (next.needsUsenetPreparation) {
+                    try {
+                        UsenetPlayback.prepare(next, season, episode)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else {
+                    when (val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(next, season, episode)) {
+                        is DirectDebridPlayableResult.Success -> resolved.stream
+                        else -> null
+                    }
+                }
+                val url = playable?.playableDirectUrl
+                if (playable == null || url.isNullOrBlank() || url == failedUrl) continue
+                log.i { "Try Next Source: switching to " + playable.streamLabel + " from " + playable.addonName }
+                playReplacementSource(playable, url, videoId)
+                switched = true
+                return@launch
+            }
+        } finally {
+            PlayerStreamsRepository.stopSourcesLoading()
+            if (!switched && activeSourceUrl == failedUrl) {
+                errorMessage = message
+                openSourcesPanelOnFailure()
+            }
+        }
+    }
+}
