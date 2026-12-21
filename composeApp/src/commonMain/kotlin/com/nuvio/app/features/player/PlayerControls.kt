@@ -1461,6 +1461,7 @@ private fun TimePill(
                 fontSize = fontSize,
                 lineHeight = fontSize * 1.25f,
                 fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
             ),
             color = Color.White,
         )
@@ -1564,6 +1565,7 @@ private fun NetflixPlayerBottomBar(
                     style = MaterialTheme.nuvioTypeScale.bodyMd.copy(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
                     ),
                     maxLines = 1,
                     modifier = Modifier.padding(start = 14.dp, end = 2.dp),
