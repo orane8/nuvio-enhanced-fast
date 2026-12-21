@@ -13,7 +13,7 @@
     <string name="settings_anilist_connected_description">Sinkronkan daftar anime, progres episode, skor, dan Lanjutkan Menonton dengan AniList.</string>
     <string name="settings_anilist_sign_in_description">Hubungkan AniList untuk menyinkronkan daftar anime, progres episode, skor, dan Lanjutkan Menonton.</string>
     <string name="settings_anilist_finish_sign_in">Selesaikan proses masuk</string>
-    <string name="settings_anilist_approval_description">Setujui Nuvio di browser Anda. Anda akan dikembalikan ke aplikasi secara otomatis.</string>
+    <string name="settings_anilist_approval_description">Setujui Onyx di browser Anda. Anda akan dikembalikan ke aplikasi secara otomatis.</string>
     <string name="settings_anilist_open_login">Buka halaman masuk</string>
     <string name="settings_anilist_disconnect">Putuskan AniList</string>
     <string name="settings_anilist_missing_credentials">Koneksi AniList tidak tersedia di build ini.</string>

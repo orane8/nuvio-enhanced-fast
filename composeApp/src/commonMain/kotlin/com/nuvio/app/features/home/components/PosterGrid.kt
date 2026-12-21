@@ -202,7 +202,7 @@ private fun PosterGridTile(
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = com.nuvio.app.core.ui.NetflixTokens.TextCredits,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

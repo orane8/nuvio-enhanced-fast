@@ -4,13 +4,13 @@
     <string name="party_start_title">Menonton bersama</string>
     <string name="party_start_description">Undang teman Anda. Semua orang memutar dari sumber masing-masing dan tetap sinkron.</string>
     <string name="party_start_action">Mulai nonton bareng</string>
-    <string name="party_sign_in_required">Masuk ke akun Nuvio Anda untuk memakai nonton bareng.</string>
+    <string name="party_sign_in_required">Masuk ke akun Onyx Anda untuk memakai nonton bareng.</string>
     <string name="party_unavailable">Nonton bareng sedang tidak tersedia.</string>
     <string name="party_experimental">Nonton bareng masih eksperimental dan mungkin tidak berjalan sesuai harapan.</string>
     <string name="party_code_label">Kode party</string>
     <string name="party_copy_invite">Salin undangan</string>
     <string name="party_invite_copied">Undangan disalin</string>
-    <string name="party_invite_message">Ikut nonton bareng Nuvio saya dengan kode %1$s\n%2$s</string>
+    <string name="party_invite_message">Ikut nonton bareng Onyx saya dengan kode %1$s\n%2$s</string>
     <string name="party_seats">%1$d dari %2$d kursi</string>
     <string name="party_host">Host</string>
     <string name="party_you">Anda</string>

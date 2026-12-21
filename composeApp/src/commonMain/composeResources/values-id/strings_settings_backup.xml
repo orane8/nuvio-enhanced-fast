@@ -4,7 +4,7 @@
     <string name="settings_backup_include_sensitive">Sertakan Info Sensitif</string>
     <string name="settings_backup_include_sensitive_description">Tambahkan API key, debrid key, addon, Live TV, dan Application ID Discord ke file ekspor. Jaga kerahasiaan file tersebut</string>
     <string name="settings_backup_export">Ekspor Pengaturan</string>
-    <string name="settings_backup_export_description">Simpan pengaturan dan plugin ke sebuah file. Koleksi, tracker, dan akun Nuvio Anda tidak pernah disertakan</string>
+    <string name="settings_backup_export_description">Simpan pengaturan dan plugin ke sebuah file. Koleksi, tracker, dan akun Onyx Anda tidak pernah disertakan</string>
     <string name="settings_backup_export_done">Pengaturan diekspor</string>
     <string name="settings_backup_export_failed">Tidak dapat mengekspor pengaturan</string>
     <string name="settings_backup_import">Impor Pengaturan</string>
@@ -17,5 +17,5 @@
     <string name="settings_backup_import_done">Pengaturan diimpor</string>
     <string name="settings_backup_import_partial">Pengaturan diimpor, tetapi beberapa bagian tidak dapat diterapkan</string>
     <string name="settings_backup_import_failed">Tidak dapat mengimpor pengaturan</string>
-    <string name="settings_backup_import_invalid">File ini bukan ekspor pengaturan Nuvio</string>
+    <string name="settings_backup_import_invalid">File ini bukan ekspor pengaturan Onyx</string>
 </resources>

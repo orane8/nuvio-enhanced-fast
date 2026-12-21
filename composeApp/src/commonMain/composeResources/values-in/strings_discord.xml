@@ -3,7 +3,7 @@
     <string name="compose_settings_page_discord_rpc">Discord</string>
     <string name="settings_integrations_discord_description">Tampilkan apa yang sedang Anda tonton di profil Discord Anda.</string>
     <string name="discord_rpc_section_account">Akun Discord</string>
-    <string name="discord_rpc_login_description">Masuk ke akun Discord Anda untuk menampilkan tontonan Anda di Nuvio sebagai Rich Presence.</string>
+    <string name="discord_rpc_login_description">Masuk ke akun Discord Anda untuk menampilkan tontonan Anda di Onyx sebagai Rich Presence.</string>
     <string name="discord_rpc_login_button">Masuk dengan Discord</string>
     <string name="discord_rpc_login_title">Masuk ke Discord</string>
     <string name="discord_rpc_logging_in">Sedang masuk…</string>
@@ -34,7 +34,7 @@
     <string name="discord_rpc_status_invisible">Tersembunyi</string>
     <string name="discord_rpc_section_display">Tampilan</string>
     <string name="discord_rpc_show_title_as_name_title">Tampilkan judul sebagai nama aktivitas</string>
-    <string name="discord_rpc_show_title_as_name_description">Gunakan nama film atau acara, bukan Nuvio, sebagai nama aktivitas.</string>
+    <string name="discord_rpc_show_title_as_name_description">Gunakan nama film atau acara, bukan Onyx, sebagai nama aktivitas.</string>
     <string name="discord_rpc_show_poster_title">Tampilkan poster</string>
     <string name="discord_rpc_show_poster_description">Gunakan artwork poster sebagai gambar besar.</string>
     <string name="discord_rpc_show_playback_state_title">Tampilkan status pemutaran</string>
