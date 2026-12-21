@@ -274,7 +274,7 @@ internal fun mainFloatingNavigationItems(
         FloatingNavigationItem(
             selected = highlightedTab == AppScreenTab.Settings || highlightedTab == AppScreenTab.Library,
             onClick = { onTabSelected(AppScreenTab.Settings) },
-            label = "My Nuvio",
+            label = "My Onyx",
             content = { onClick, iconColorOverride ->
                 ProfileSwitcherTab(
                     selected = highlightedTab == AppScreenTab.Settings,
