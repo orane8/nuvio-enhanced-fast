@@ -84,7 +84,7 @@ import com.nuvio.app.features.profiles.ProfileSwitcherTab
 import com.nuvio.app.features.profiles.parseHexColor
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.features.search.SearchScreen
-import com.nuvio.app.features.settings.AppBrandWordmark
+import com.nuvio.app.core.ui.OnyxBrandLockup
 import com.nuvio.app.features.settings.SettingsScreen
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.navigation.AppRoute
@@ -158,6 +158,7 @@ internal data class AppTabActions(
     val onOpenDownload: ((DownloadItem) -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    val onContinueWatchingInfo: ((ContinueWatchingItem) -> Unit)? = null,
     val onLiveTvClick: (() -> Unit)? = null,
     val onSearchClick: (() -> Unit)? = null,
     val onLiveTvChannelClick: (LiveTvChannel) -> Unit = {},
@@ -212,6 +213,7 @@ internal fun AppTabHost(
                             onPosterLongClick = actions.onPosterLongClick,
                             onContinueWatchingClick = actions.onContinueWatchingClick,
                             onContinueWatchingLongPress = actions.onContinueWatchingLongPress,
+                            onContinueWatchingInfo = actions.onContinueWatchingInfo,
                             continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                             onFolderClick = actions.onFolderClick,
                             onLiveTvClick = actions.onLiveTvClick,
@@ -546,11 +548,9 @@ internal fun AppLoadingContent(
                         modifier = emblemModifier.size(96.dp),
                     )
                 } else {
-                    AppBrandWordmark(
-                        contentDescription = stringResource(Res.string.app_brand_name),
-                        modifier = emblemModifier
-                            .width(160.dp)
-                            .height(44.dp),
+                    OnyxBrandLockup(
+                        markSize = 44.dp,
+                        modifier = emblemModifier,
                     )
                 }
             }

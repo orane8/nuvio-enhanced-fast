@@ -1,10 +1,24 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -113,4 +127,31 @@ internal fun onyxDragonMarkBitmap(): ImageBitmap {
 internal fun rememberOnyxDragonMarkPainter(): Painter {
     val bitmap = remember { onyxDragonMarkBitmap() }
     return remember(bitmap) { BitmapPainter(bitmap) }
+}
+
+/** Coiled Dragon mark beside the Onyx wordmark, used wherever the old Nuvio logo used to sit. */
+@Composable
+internal fun OnyxBrandLockup(
+    modifier: Modifier = Modifier,
+    markSize: Dp = 34.dp,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Image(
+            painter = rememberOnyxDragonMarkPainter(),
+            contentDescription = "Onyx",
+            modifier = Modifier
+                .size(markSize)
+                .clip(RoundedCornerShape(markSize * 0.2237f)),
+        )
+        Text(
+            text = "Onyx",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = (markSize.value * 0.72f).sp,
+        )
+    }
 }

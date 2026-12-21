@@ -1609,6 +1609,10 @@ internal fun MainAppContent(
             WatchingActions.markContinueWatchingWatched(item)
         }
 
+        val onContinueWatchingInfo: (ContinueWatchingItem) -> Unit = { item ->
+            navController.navigate(item.toContinueWatchingDetailRoute())
+        }
+
         val onContinueWatchingLongPress: (ContinueWatchingItem) -> Unit = { item ->
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             val zoomAnchor = PosterZoomAnchorHolder.consume()
@@ -1829,6 +1833,7 @@ internal fun MainAppContent(
                                 onOpenDownload = ::openDownloadedItem,
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
+                                onContinueWatchingInfo = onContinueWatchingInfo,
                                 onLiveTvClick = { activateTab(AppScreenTab.LiveTv) },
                                 onSearchClick = { activateTab(AppScreenTab.Search) },
                                 onLiveTvChannelClick = onLiveTvChannelClick,

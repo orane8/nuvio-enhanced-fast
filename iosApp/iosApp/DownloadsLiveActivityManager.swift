@@ -30,7 +30,7 @@ final class DownloadsLiveActivityManager {
 
     private func syncFromPayloadStore() {
 #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
-        guard #available(iOS 16.1, *) else { return }
+        guard #available(iOS 16.2, *) else { return }
 
         let payload = loadPayload()
 
@@ -59,7 +59,7 @@ final class DownloadsLiveActivityManager {
     }
 
 #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
-    @available(iOS 16.1, *)
+    @available(iOS 16.2, *)
     private func apply(_ payload: DownloadsLiveStatusPayload?) async {
         let existing = Activity<DownloadsLiveActivityAttributes>.activities.first
 
@@ -88,7 +88,8 @@ final class DownloadsLiveActivityManager {
         let attributes = DownloadsLiveActivityAttributes(
             downloadId: payload.id,
             title: payload.title,
-            subtitle: payload.subtitle
+            subtitle: payload.subtitle,
+            poster: payload.poster ?? ""
         )
 
         _ = try? Activity<DownloadsLiveActivityAttributes>.request(
@@ -116,7 +117,7 @@ final class DownloadsLiveActivityManager {
 }
 
 #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
-@available(iOS 16.1, *)
+@available(iOS 16.2, *)
 struct DownloadsLiveActivityAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
         let status: String
@@ -127,6 +128,7 @@ struct DownloadsLiveActivityAttributes: ActivityAttributes {
     let downloadId: String
     let title: String
     let subtitle: String
+    let poster: String
 }
 #endif
 
@@ -138,4 +140,5 @@ private struct DownloadsLiveStatusPayload: Decodable {
     let downloadedBytes: Int64
     let totalBytes: Int64?
     let progressPercent: Int
+    let poster: String?
 }

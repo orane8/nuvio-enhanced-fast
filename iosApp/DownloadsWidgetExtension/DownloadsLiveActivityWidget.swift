@@ -1,5 +1,6 @@
 import ActivityKit
 import SwiftUI
+import UIKit
 import WidgetKit
 
 struct DownloadsLiveActivityAttributes: ActivityAttributes {
@@ -12,12 +13,13 @@ struct DownloadsLiveActivityAttributes: ActivityAttributes {
     let downloadId: String
     let title: String
     let subtitle: String
+    let poster: String
 }
 
 @available(iOSApplicationExtension 16.1, *)
 struct DownloadsLiveActivityWidget: Widget {
     private let downloadsUrl = URL(string: "nuvio://downloads")
-    private let appBlue = Color(red: 30.0 / 255.0, green: 136.0 / 255.0, blue: 229.0 / 255.0)
+    private let netflixRed = Color(red: 229.0 / 255.0, green: 9.0 / 255.0, blue: 20.0 / 255.0)
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: DownloadsLiveActivityAttributes.self) { context in
@@ -57,7 +59,7 @@ struct DownloadsLiveActivityWidget: Widget {
                         .foregroundStyle(.white.opacity(0.82))
                         ProgressView(value: normalizedProgress(context.state.progressPercent))
                             .progressViewStyle(.linear)
-                            .tint(appBlue)
+                            .tint(netflixRed)
                     }
                     .padding(.horizontal, 8)
                 }
@@ -66,12 +68,12 @@ struct DownloadsLiveActivityWidget: Widget {
             } compactTrailing: {
                 Text(progressLabel(context.state.progressPercent))
                     .font(.caption2.monospacedDigit())
-                    .foregroundStyle(appBlue)
+                    .foregroundStyle(netflixRed)
             } minimal: {
                 AccentGlyphView()
             }
             .widgetURL(downloadsUrl)
-            .keylineTint(appBlue)
+            .keylineTint(netflixRed)
         }
     }
 
@@ -108,38 +110,29 @@ private struct DownloadActivityLockScreenView: View {
                 endPoint: .bottomTrailing,
             )
 
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(context.attributes.title)
-                            .font(.headline.weight(.semibold))
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(context.attributes.subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.82))
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 12) {
+                posterView
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(context.attributes.title)
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                            Text(metadataLine)
+                                .font(.caption)
+                                .foregroundStyle(Color(red: 201/255, green: 201/255, blue: 207/255))
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 8)
+                        onyxMark
                     }
-                    Spacer(minLength: 10)
+                    ProgressView(value: normalizedProgress(context.state.progressPercent))
+                        .progressViewStyle(.linear)
+                        .tint(Color(red: 229/255, green: 9/255, blue: 20/255))
                     Text(progressLabel(context.state.progressPercent))
-                        .font(.title3.monospacedDigit().weight(.semibold))
+                        .font(.caption.monospacedDigit().weight(.semibold))
                         .foregroundStyle(.white)
-                        .padding(.top, 1)
-                }
-
-                ProgressView(value: normalizedProgress(context.state.progressPercent))
-                    .progressViewStyle(.linear)
-                    .tint(.white)
-
-                HStack {
-                    Label(statusLabel(context.state.status), systemImage: "arrow.down")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.86))
-                    Spacer()
-                    Text(context.state.transferredText)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.86))
                 }
             }
             .padding(.horizontal, 16)
@@ -175,12 +168,48 @@ private struct DownloadActivityLockScreenView: View {
         }
     }
 
+    private var metadataLine: String {
+        let status = statusLabel(context.state.status)
+        let detail = context.attributes.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let transfer = context.state.transferredText
+        return [status, detail, transfer].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private var posterView: some View {
+        if let image = ContinueWatchingPosterCache.image(for: context.attributes.poster) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 52, height: 78)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        } else {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color(red: 18/255, green: 18/255, blue: 18/255))
+                .frame(width: 52, height: 78)
+                .overlay(
+                    Image(systemName: "arrow.down")
+                        .foregroundStyle(.white.opacity(0.8))
+                )
+        }
+    }
+
+    @ViewBuilder
+    private var onyxMark: some View {
+        if let url = Bundle.main.url(forResource: "OnyxDragon", withExtension: "png"),
+           let image = UIImage(contentsOfFile: url.path) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 22, height: 22)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+        }
+    }
+
     private var backgroundGradientColors: [Color] {
-        let accent = Color(red: 30.0 / 255.0, green: 136.0 / 255.0, blue: 229.0 / 255.0)
-        return [
-            accent.opacity(0.92),
-            accent.opacity(0.42),
-            Color.black.opacity(0.97),
+        [
+            Color(red: 8/255, green: 8/255, blue: 10/255),
+            Color.black,
         ]
     }
 }
@@ -189,7 +218,7 @@ private struct AccentGlyphView: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color(red: 30.0 / 255.0, green: 136.0 / 255.0, blue: 229.0 / 255.0).opacity(0.88))
+                .fill(Color(red: 229.0 / 255.0, green: 9.0 / 255.0, blue: 20.0 / 255.0).opacity(0.88))
             Image(systemName: "arrow.down")
                 .font(.caption2.bold())
                 .foregroundStyle(.white)

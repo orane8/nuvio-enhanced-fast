@@ -46,6 +46,7 @@ internal actual object DownloadsLiveStatusPlatform {
                     } else {
                         -1
                     },
+                    poster = item.poster ?: item.episodeThumbnail,
                 ),
             )
         }
@@ -81,4 +82,5 @@ private data class DownloadsLiveStatusPayload(
     val downloadedBytes: Long,
     val totalBytes: Long? = null,
     val progressPercent: Int,
+    val poster: String? = null,
 )

@@ -118,12 +118,12 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
 internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
-    if (!settings.streamAutoPlayFallbackActive) return false
     if (!isIos && settings.autoSwitchPlaybackEngineOnError) return false
     if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
-    if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
-    if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
+    if (failedUrl.isBlank()) return false
+    val hopLimit = minOf(3, settings.streamAutoPlayFallbackMaxSources.coerceAtLeast(1))
+    if (sourceFallbackAttempts >= hopLimit) return false
     val videoId = activeVideoId ?: return false
 
     activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
@@ -144,7 +144,8 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 episode = episode,
             )
             var polls = 0
-            while (sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources) {
+            val hopLimit = minOf(3, playerSettingsUiState.streamAutoPlayFallbackMaxSources.coerceAtLeast(1))
+            while (sourceFallbackAttempts < hopLimit) {
                 val state = PlayerStreamsRepository.sourceState.value
                 val next = nextSourceFallbackCandidate(
                     streams = state.groups.flatMap { it.streams },
@@ -163,6 +164,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 }
                 next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
                 sourceFallbackAttempts++
+                sourceFallbackStatus = "Trying next source (${sourceFallbackAttempts + 1}/3)..."
 
                 val playable = if (next.needsUsenetPreparation) {
                     try {
@@ -186,6 +188,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 }
                 log.i { "Source failed to start, falling back to ${playable.streamLabel} from ${playable.addonName}" }
                 playReplacementSource(playable, url, videoId)
+                sourceFallbackStatus = "Trying next source (${sourceFallbackAttempts + 1}/3)..."
                 return@launch
             }
         } finally {
@@ -193,6 +196,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
         }
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
+        sourceFallbackStatus = null
         errorMessage = message
         controlsVisible = !playerControlsLocked
     }

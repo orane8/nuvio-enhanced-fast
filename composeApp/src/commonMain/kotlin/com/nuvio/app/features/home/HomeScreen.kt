@@ -163,6 +163,7 @@ fun HomeScreen(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    onContinueWatchingInfo: ((ContinueWatchingItem) -> Unit)? = null,
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onLiveTvClick: (() -> Unit)? = null,
@@ -1318,6 +1319,7 @@ fun HomeScreen(
                             upcomingListState = upcomingListState,
                             onItemClick = onContinueWatchingClick,
                             onItemLongPress = onContinueWatchingLongPress,
+                            onItemInfo = onContinueWatchingInfo,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
                         items(3, contentType = { HOME_SKELETON_ROW_CONTENT_TYPE }) {
@@ -1339,6 +1341,7 @@ fun HomeScreen(
                             upcomingListState = upcomingListState,
                             onItemClick = onContinueWatchingClick,
                             onItemLongPress = onContinueWatchingLongPress,
+                            onItemInfo = onContinueWatchingInfo,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
                         item {
@@ -1430,6 +1433,7 @@ fun HomeScreen(
                             upcomingListState = upcomingListState,
                             onItemClick = onContinueWatchingClick,
                             onItemLongPress = onContinueWatchingLongPress,
+                            onItemInfo = onContinueWatchingInfo,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
 
@@ -1689,6 +1693,7 @@ private fun LazyListScope.homeContinueWatchingSections(
     upcomingListState: LazyListState,
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
+    onItemInfo: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
 ) {
     if (!preferences.isVisible) return
@@ -1707,6 +1712,7 @@ private fun LazyListScope.homeContinueWatchingSections(
                 listState = continueWatchingListState,
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
+                onItemInfo = onItemInfo,
                 disintegrationRequest = disintegrationRequest,
             )
         }
@@ -1727,6 +1733,7 @@ private fun LazyListScope.homeContinueWatchingSections(
                 listState = upcomingListState,
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
+                onItemInfo = onItemInfo,
                 disintegrationRequest = disintegrationRequest,
             )
         }

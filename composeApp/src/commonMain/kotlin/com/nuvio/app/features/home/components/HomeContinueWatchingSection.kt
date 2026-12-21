@@ -294,6 +294,7 @@ internal fun HomeContinueWatchingSection(
     listState: LazyListState = rememberLazyListState(),
     onItemClick: ((ContinueWatchingItem) -> Unit)? = null,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    onItemInfo: ((ContinueWatchingItem) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
     if (items.isEmpty()) return
@@ -312,6 +313,7 @@ internal fun HomeContinueWatchingSection(
             listState = listState,
             onItemClick = onItemClick,
             onItemLongPress = onItemLongPress,
+            onItemInfo = onItemInfo,
             disintegrationRequest = disintegrationRequest,
         )
     } else {
@@ -327,12 +329,13 @@ internal fun HomeContinueWatchingSection(
                 sectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value),
                 layout = rememberContinueWatchingLayout(maxWidth.value, rememberPosterCardStyleUiState()),
                 listState = listState,
-                onItemClick = onItemClick,
-                onItemLongPress = onItemLongPress,
-                disintegrationRequest = disintegrationRequest,
-            )
-        }
+            onItemClick = onItemClick,
+            onItemLongPress = onItemLongPress,
+            onItemInfo = onItemInfo,
+            disintegrationRequest = disintegrationRequest,
+        )
     }
+}
 }
 
 @Composable
@@ -349,6 +352,7 @@ private fun HomeContinueWatchingSectionContent(
     listState: LazyListState,
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
+    onItemInfo: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
 ) {
     key(dataSourceKey) {
@@ -373,6 +377,7 @@ private fun HomeContinueWatchingSectionContent(
             val item = entry.item
             val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }
             val onLongClick = if (entry.exiting) null else onItemLongPress?.let { { it(item) } }
+            val onInfo = if (entry.exiting) null else onItemInfo?.let { { it(item) } }
             DisintegratingContainer(
                 disintegrating = entry.exiting,
                 onDisintegrated = { disintegration.onDisintegrated(entry.key) },
@@ -384,6 +389,7 @@ private fun HomeContinueWatchingSectionContent(
                         blurNextUp = blurNextUp,
                         onClick = onClick,
                         onLongClick = onLongClick,
+                        onInfo = onInfo,
                     )
                     ContinueWatchingSectionStyle.Wide -> ContinueWatchingWideCard(
                         item = item,
@@ -689,6 +695,7 @@ private fun ContinueWatchingCard(
     blurNextUp: Boolean,
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
+    onInfo: (() -> Unit)? = null,
 ) {
     // Netflix iOS Continue Watching: vertical 2:3 poster, centered frosted Play circle,
     // red progress bar flush with the poster bottom, and a dark action strip with
@@ -827,12 +834,12 @@ private fun ContinueWatchingCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (onLongClick != null) {
+            if (onInfo != null || onLongClick != null) {
                 Box(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onLongClick),
+                        .clickable(onClick = onInfo ?: onLongClick ?: {}),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -842,7 +849,7 @@ private fun ContinueWatchingCard(
                         modifier = Modifier.size(19.dp),
                     )
                 }
-                Box(
+                if (onLongClick != null) Box(
                     modifier = Modifier
                         .size(30.dp)
                         .clip(CircleShape)
