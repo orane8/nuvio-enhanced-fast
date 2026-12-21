@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -222,7 +223,7 @@ private fun SettingsProfileCard(
                 Text(
                     text = stringResource(Res.string.compose_settings_root_profile_description),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.textMuted,
+                    color = Color(0xFFB4B4BB),
                 )
             }
             Icon(

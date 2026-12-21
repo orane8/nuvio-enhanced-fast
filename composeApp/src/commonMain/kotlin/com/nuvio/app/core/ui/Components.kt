@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import nuvio.composeapp.generated.resources.Res
@@ -263,15 +264,15 @@ fun NuvioScreenHeader(
                     Text(
                         text = currentTitle,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.displayLarge,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 24.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            letterSpacing = (-0.4).sp,
+                        ),
                         color = tokens.colors.textPrimary,
                         textAlign = TextAlign.Start,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = MaterialTheme.typography.displayLarge.fontSize * 0.6f,
-                            maxFontSize = MaterialTheme.typography.displayLarge.fontSize,
-                        ),
                     )
                 }
             }

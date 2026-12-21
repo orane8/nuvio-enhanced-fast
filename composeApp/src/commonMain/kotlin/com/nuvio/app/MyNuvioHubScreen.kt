@@ -92,7 +92,7 @@ internal fun MyNuvioHubScreen(
             ) {
                 Column {
                     Text(
-                        text = "My Nuvio",
+                        text = "My Onyx",
                         color = NetflixTokens.TextPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
@@ -183,6 +183,7 @@ internal fun MyNuvioHubScreen(
                     onDownloadsClick = actions.onDownloadsClick,
                     onOpenDownload = actions.onOpenDownload,
                     disintegrationRequest = state.libraryDisintegrationRequest,
+                    embeddedInHub = true,
                 )
             } else if (activeSegment == 2) {
                 AppUpdatesCard()

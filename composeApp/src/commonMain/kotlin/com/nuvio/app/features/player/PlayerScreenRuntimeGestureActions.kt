@@ -15,6 +15,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import com.nuvio.app.core.ui.performOnyxLightHaptic
 
 internal data class PlayerSurfaceGestureCallbacks(
     val onSurfaceTap: State<(Offset) -> Unit>,
@@ -263,6 +264,7 @@ internal fun PlayerScreenRuntime.skipStepMs(direction: PlayerSeekDirection): Lon
     } * 1_000L
 
 internal fun PlayerScreenRuntime.handleDoubleTapSeek(direction: PlayerSeekDirection) {
+    performOnyxLightHaptic()
     val stepMs = skipStepMs(direction)
     val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
     val currentSeekState = accumulatedSeekState

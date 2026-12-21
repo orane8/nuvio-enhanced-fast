@@ -294,6 +294,8 @@ internal fun PauseMetadataOverlay(
 internal fun ErrorModal(
     message: String,
     onDismiss: () -> Unit,
+    onTryAgain: (() -> Unit)? = null,
+    onChooseAnotherSource: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -322,6 +324,45 @@ internal fun ErrorModal(
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (onTryAgain != null) {
+                Surface(
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .widthIn(min = 180.dp, max = 260.dp)
+                        .clickable(onClick = onTryAgain),
+                    color = Color.White,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        text = "Try again",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.Bold),
+                        color = Color.Black,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (onChooseAnotherSource != null) {
+                Surface(
+                    modifier = Modifier
+                        .widthIn(min = 180.dp, max = 260.dp)
+                        .clickable(onClick = onChooseAnotherSource),
+                    color = Color(0xFF262626),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        text = "Choose another source",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
             Surface(
                 modifier = Modifier
                     .padding(top = 4.dp)

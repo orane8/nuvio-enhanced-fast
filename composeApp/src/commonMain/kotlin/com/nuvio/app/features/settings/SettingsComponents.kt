@@ -100,8 +100,8 @@ private fun SettingsCard(
         color = tokens.colors.surface,
         shape = tokens.shapes.card,
         border = BorderStroke(
-            tokens.borders.hairline,
-            tokens.colors.borderSubtle,
+            1.dp,
+            Color.White.copy(alpha = 0.18f),
         ),
     ) {
         Column(content = content)
@@ -132,7 +132,7 @@ internal fun Modifier.settingsCardSegment(
     val gap = LocalNuvioListItemSpacing.current ?: tokens.spacing.listGap
     val radius = NuvioTokens.Radius.card
     val surfaceColor = tokens.colors.surface
-    val borderColor = tokens.colors.borderSubtle
+    val borderColor = Color.White.copy(alpha = 0.18f)
     val borderWidth = tokens.borders.hairline
     val roundTop = isFirst || isLifted
     val roundBottom = isLast || isLifted
@@ -418,8 +418,7 @@ internal fun SettingsNavigationRow(
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.colors.textMuted,
-                        modifier = Modifier.alpha(0.92f),
+                        color = Color(0xFFB4B4BB),
                     )
                 }
             }

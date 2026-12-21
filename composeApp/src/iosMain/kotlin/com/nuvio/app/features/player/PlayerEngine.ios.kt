@@ -597,6 +597,10 @@ actual fun PlatformPlayerSurface(
         var lastReportedError: String? = null
         var chapters = emptyList<PlayerChapter>()
         var chaptersDurationMs = 0L
+        var lastProgressPositionMs = -1L
+        var lastProgressAtMs = 0L
+        var lastStallRecoveryAtMs = 0L
+        val stallClock = kotlin.time.TimeSource.Monotonic.markNow()
         while (isActive) {
             val durationMs = bridge.getDurationMs()
             if (durationMs > 0L && durationMs != chaptersDurationMs) {
@@ -638,6 +642,25 @@ actual fun PlatformPlayerSurface(
                 chapters = chapters,
             ).copy(animeEnhancement = animeStatus)
             latestOnSnapshot.value(snapshot)
+            val nowMs = stallClock.elapsedNow().inWholeMilliseconds
+            if (snapshot.isPlaying && !snapshot.isLoading && snapshot.positionMs > 0L) {
+                if (snapshot.positionMs != lastProgressPositionMs) {
+                    lastProgressPositionMs = snapshot.positionMs
+                    lastProgressAtMs = nowMs
+                } else if (nowMs - lastProgressAtMs > 8_000L && nowMs - lastStallRecoveryAtMs > 12_000L) {
+                    lastStallRecoveryAtMs = nowMs
+                    InAppLogger.info("Player/iOS", "HTTP stall recovery at positionMs=${snapshot.positionMs}")
+                    bridge.retry()
+                    bridge.seekTo(snapshot.positionMs)
+                    bridge.play()
+                }
+            } else if (snapshot.isLoading && snapshot.positionMs > 0L && nowMs - lastStallRecoveryAtMs > 15_000L && lastProgressAtMs > 0L && nowMs - lastProgressAtMs > 15_000L) {
+                lastStallRecoveryAtMs = nowMs
+                InAppLogger.info("Player/iOS", "HTTP buffering stall recovery at positionMs=${snapshot.positionMs}")
+                bridge.retry()
+                bridge.seekTo(snapshot.positionMs)
+                bridge.play()
+            }
             val errorMessage = bridge.getErrorMessage().ifBlank { null }
             if (errorMessage != lastReportedError) {
                 lastReportedError = errorMessage

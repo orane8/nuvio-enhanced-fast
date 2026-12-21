@@ -5,11 +5,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +89,9 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     onExitStillWatching: () -> Unit,
     errorMessage: String?,
     onDismissError: () -> Unit,
+    onTryAgain: (() -> Unit)? = null,
+    onChooseAnotherSource: (() -> Unit)? = null,
+    bufferingSpeedLabel: String? = null,
 ) {
     var skipHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -199,10 +209,30 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         }
     }
 
+    if (!controlsVisible && playbackSnapshot.isLoading && errorMessage == null && initialLoadCompleted) {
+        val speed = bufferingSpeedLabel?.takeIf { it.isNotBlank() }
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.Black.copy(alpha = 0.55f))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Text(
+                text = if (speed != null) "Buffering · $speed" else "Buffering…",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+
     if (errorMessage != null) {
         ErrorModal(
             message = errorMessage,
             onDismiss = onDismissError,
+            onTryAgain = onTryAgain,
+            onChooseAnotherSource = onChooseAnotherSource,
         )
     }
 }

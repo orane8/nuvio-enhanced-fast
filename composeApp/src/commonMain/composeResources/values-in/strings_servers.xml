@@ -62,7 +62,7 @@
     <string name="servers_failure_incomplete">Masih memeriksa pustaka server ini. Coba lagi sebentar lagi.</string>
     <string name="servers_failure_remote_playback">Plex hanya mengizinkan pemutaran dari server ini di luar jaringan rumahnya dengan Plex Pass atau Remote Watch Pass.</string>
     <string name="plex_add_description">Masuk dengan akun Plex.</string>
-    <string name="plex_sign_in_subtitle">Masuk di plex.tv. Kata sandi Plex tidak pernah dimasukkan di Nuvio.</string>
+    <string name="plex_sign_in_subtitle">Masuk di plex.tv. Kata sandi Plex tidak pernah dimasukkan di Onyx.</string>
     <string name="plex_continue">Lanjutkan dengan Plex</string>
     <string name="plex_browser_waiting">Selesaikan proses masuk di plex.tv, lalu kembali ke sini.</string>
     <string name="plex_use_code">Masuk di perangkat lain</string>
