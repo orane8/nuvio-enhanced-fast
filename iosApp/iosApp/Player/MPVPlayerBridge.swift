@@ -1742,18 +1742,33 @@ final class MPVPlayerViewController: UIViewController {
         applyRequestHeaders(activeRequestHeaders)
         playbackStateGeneration &+= 1
         invalidateMediaInfoCache()
-        isFileLoaded = false
-        scheduleStartupWatchdog()
+        // Playback already started. Keep isFileLoaded and skip the startup watchdog so a
+        // stall retry does not look like a fresh open and bring the full-screen overlay back.
         let coreGeneration = mpvGeneration
         mpvQueue.async { [weak self] in
             guard let self, self.mpvGeneration == coreGeneration else { return }
-            guard self.mpv != nil, let path = self.getString("path") else { return }
+            guard self.mpv != nil, let path = self.resolvedPlaybackUrlForRetry() else { return }
             let pos = self.getDouble("time-pos")
             self.command("loadfile", args: [path, "replace"])
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 self?.command("seek", args: [String(format: "%.3f", pos), "absolute"])
             }
         }
+    }
+
+    /// Prefer the URL mpv actually opened after redirects. The original `path` can point at a
+    /// one-shot redirect that resolves to a different file on the next request.
+    private func resolvedPlaybackUrlForRetry() -> String? {
+        let resolved = getString("stream-open-filename")?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let resolved, !resolved.isEmpty {
+            return resolved
+        }
+        let original = getString("path")?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let original, !original.isEmpty {
+            return original
+        }
+        return nil
     }
 
     func configureVideoOutput(

@@ -396,7 +396,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         if (!active.value || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
                         checkAutoSubtitleRewindWatermark(snapshot.positionMs)
                         refreshAudioTracksIfChanged()
-                        if (!snapshot.isLoading) {
+                        // Latch as soon as a frame is on screen or the playhead moves.
+                        // Early buffering keeps isLoading true; without this latch the startup
+                        // overlay returns and the automatic next-source fallback swaps the stream.
+                        val playbackStarted = !snapshot.isLoading ||
+                            (snapshot.videoWidth > 0 && snapshot.videoHeight > 0) ||
+                            snapshot.positionMs > 0L
+                        if (playbackStarted) {
                             initialLoadCompleted = true
                             sourceFallbackStatus = null
                         }
