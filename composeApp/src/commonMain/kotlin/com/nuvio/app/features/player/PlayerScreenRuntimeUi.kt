@@ -1064,6 +1064,20 @@ private fun BoxScope.RenderPlaybackOverlays(
             onDismissError = {
                 exitPlayer()
             },
+            onTryAgain = {
+                val resumeAt = playbackSnapshot.positionMs.coerceAtLeast(0L)
+                errorMessage = null
+                playerController?.retry()
+                if (resumeAt > 0L) playerController?.seekTo(resumeAt)
+                playerController?.play()
+            },
+            onChooseAnotherSource = if (!isLiveTvPlayback && activeVideoId != null) {
+                {
+                    errorMessage = null
+                    openSourcesPanel()
+                }
+            } else null,
+            bufferingSpeedLabel = networkSpeedText,
         )
     }
 }

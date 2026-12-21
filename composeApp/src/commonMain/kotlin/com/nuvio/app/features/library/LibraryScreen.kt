@@ -104,6 +104,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.nuvio.app.core.ui.NetflixTokens
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -213,6 +214,7 @@ fun LibraryScreen(
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     onOpenDownload: ((DownloadItem) -> Unit)? = null,
+    embeddedInHub: Boolean = false,
 ) {
     val uiState by remember {
         LibraryRepository.ensureLoaded()
@@ -516,7 +518,7 @@ fun LibraryScreen(
                     .fillMaxWidth()
                     .padding(LocalVerticalBarPadding.current),
             ) {
-                NuvioScreenHeader(
+                if (!embeddedInHub) NuvioScreenHeader(
                     title = when (sourceMode) {
                         LibraryViewMode.Saved -> when (uiState.sourceMode) {
                             LibrarySourceMode.LOCAL -> stringResource(Res.string.library_title)
@@ -626,7 +628,53 @@ fun LibraryScreen(
                     selectedMode = sourceMode,
                     showServers = hasServers,
                     onModeSelected = LibraryDisplaySettingsRepository::setViewMode,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = if (embeddedInHub) 10.dp else 0.dp),
+                    trailingActions = {
+                        if (embeddedInHub && sourceMode.showsLibrarySections) {
+                            val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
+                                LibraryLayoutMode.VERTICAL
+                            } else {
+                                LibraryLayoutMode.HORIZONTAL
+                            }
+                            IconButton(
+                                onClick = { LibraryDisplaySettingsRepository.setLayoutMode(targetLayout) },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (targetLayout == LibraryLayoutMode.VERTICAL) {
+                                        Icons.Rounded.GridView
+                                    } else {
+                                        Icons.Rounded.ViewAgenda
+                                    },
+                                    contentDescription = if (targetLayout == LibraryLayoutMode.VERTICAL) {
+                                        stringResource(Res.string.library_layout_show_vertical)
+                                    } else {
+                                        stringResource(Res.string.library_layout_show_horizontal)
+                                    },
+                                    tint = NetflixTokens.TextSecondary,
+                                )
+                            }
+                        }
+                        if (embeddedInHub && sourceMode == LibraryViewMode.Saved) {
+                            val openCalendarLabel = stringResource(Res.string.library_calendar_open)
+                            IconButton(
+                                onClick = { showReleaseCalendar = true },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .semantics { contentDescription = openCalendarLabel },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CalendarMonth,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = NetflixTokens.TextSecondary,
+                                )
+                            }
+                        }
+                        if (embeddedInHub && onDownloadsClick != null) {
+                            LibraryDownloadsButton(onClick = onDownloadsClick)
+                        }
+                    },
                 )
                 Spacer(modifier = Modifier.height(6.dp))
             }
@@ -1345,8 +1393,11 @@ private fun LibraryChip(
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
-        border = if (selected) BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)) else null,
+        color = if (selected) Color.White else Color(0xFF000000),
+        border = BorderStroke(
+            1.dp,
+            if (selected) Color.White else Color.White.copy(alpha = 0.18f),
+        ),
     ) {
         Row(
             modifier = if (expanded) {
@@ -1365,8 +1416,8 @@ private fun LibraryChip(
                 style = MaterialTheme.typography.labelMedium,
                 color = when {
                     error -> colorScheme.error
-                    selected -> colorScheme.onPrimaryContainer
-                    else -> colorScheme.onSurfaceVariant
+                    selected -> Color.Black
+                    else -> NetflixTokens.TextSecondary
                 },
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,

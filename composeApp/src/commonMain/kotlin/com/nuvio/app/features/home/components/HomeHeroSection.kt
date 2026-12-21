@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import com.nuvio.app.core.ui.NetflixTokens
 import com.nuvio.app.core.ui.onyxPressScale
+import com.nuvio.app.core.ui.performOnyxLightHaptic
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.library.toLibraryItem
@@ -787,6 +788,7 @@ internal fun HomeHeroSection(
                                         .clip(RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius))
                                         .background(Color.White)
                                         .clickable(enabled = onItemClick != null) {
+                                            performOnyxLightHaptic()
                                             onItemClick?.invoke(currentItem)
                                         },
                                     verticalAlignment = Alignment.CenterVertically,
@@ -820,6 +822,7 @@ internal fun HomeHeroSection(
                                             RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius),
                                         )
                                         .clickable {
+                                            performOnyxLightHaptic()
                                             coroutineScope.launch {
                                                 runCatching {
                                                     LibraryRepository.toggleSaved(
