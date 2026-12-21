@@ -138,7 +138,7 @@ private struct OnyxMark: View {
 
 struct ContinueWatchingWidgetView: View {
     var entry: ContinueWatchingEntry
-    @Environment(.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var family
 
     var body: some View {
         let item = entry.items.first
