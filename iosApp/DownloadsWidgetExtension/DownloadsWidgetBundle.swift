@@ -5,5 +5,6 @@ import SwiftUI
 struct DownloadsWidgetBundle: WidgetBundle {
     var body: some Widget {
         DownloadsLiveActivityWidget()
+        ContinueWatchingWidget()
     }
 }

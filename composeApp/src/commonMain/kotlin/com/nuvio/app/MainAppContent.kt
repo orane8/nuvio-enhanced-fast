@@ -220,6 +220,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.ResumePromptRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.publishContinueWatchingWidget
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.features.watchprogress.nextUpDismissKey
@@ -579,6 +580,15 @@ internal fun MainAppContent(
             nativeSwitchProfileTitle,
             nativeAddProfileTitle,
         )
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching {
+                publishContinueWatchingWidget(WatchProgressRepository.continueWatching())
+            }
+            kotlinx.coroutines.delay(30_000)
+        }
     }
 
     LaunchedEffect(initialTab) {

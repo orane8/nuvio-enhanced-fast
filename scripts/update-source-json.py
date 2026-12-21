@@ -16,7 +16,7 @@ entry = {
     "version": version,
     "buildVersion": str(build),
     "date": date,
-    "localizedDescription": f"{tag}: Netflix iOS-style UI fixes.",
+    "localizedDescription": f"Onyx {version} (build {build}).",
     "downloadURL": url,
     "size": int(size),
     "minOSVersion": "16.0",
