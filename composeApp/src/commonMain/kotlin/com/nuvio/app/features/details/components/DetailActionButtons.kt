@@ -106,6 +106,7 @@ fun DetailActionButtons(
     modifier: Modifier = Modifier,
     playLabel: String = stringResource(Res.string.action_play),
     playEnabled: Boolean = true,
+    playReady: Boolean = false,
     pinnedAction: DetailSecondaryAction? = null,
     secondaryActions: List<DetailSecondaryAction> = emptyList(),
     actionsMenuLabel: String = stringResource(Res.string.details_actions_menu_label),
@@ -145,6 +146,7 @@ fun DetailActionButtons(
             PlayButton(
                 playLabel = playLabel,
                 playEnabled = playEnabled,
+                playReady = playReady,
                 playPainter = playPainter,
                 playShape = playShape,
                 buttonHeight = buttonHeight,
@@ -231,6 +233,7 @@ fun DetailActionButtons(
             PlayButton(
                 playLabel = playLabel,
                 playEnabled = playEnabled,
+                playReady = playReady,
                 playPainter = playPainter,
                 playShape = playShape,
                 buttonHeight = buttonHeight,
@@ -420,6 +423,7 @@ fun DetailActionButtons(
 fun DetailActions(
     playLabel: String,
     playEnabled: Boolean,
+    playReady: Boolean = false,
     isSaved: Boolean,
     isWatched: Boolean,
     isTablet: Boolean,
@@ -492,6 +496,7 @@ fun DetailActions(
     DetailActionButtons(
         playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
         playEnabled = playEnabled,
+        playReady = playReady && playEnabled,
         pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
         iconActionRow = iconActionRow,
         iconActions = iconActions,
@@ -590,6 +595,7 @@ private fun detailActionSet(
 fun TabletDetailHeroActions(
     playLabel: String,
     playEnabled: Boolean,
+    playReady: Boolean = false,
     isSaved: Boolean,
     isWatched: Boolean,
     shuffleEnabled: Boolean,
@@ -633,6 +639,7 @@ fun TabletDetailHeroActions(
             PlayButton(
                 playLabel = resolvedPlayLabel,
                 playEnabled = playEnabled,
+                playReady = playReady,
                 playPainter = playPainter,
                 playShape = playShape,
                 buttonHeight = buttonHeight,
@@ -673,6 +680,7 @@ fun TabletDetailHeroActions(
             PlayButton(
                 playLabel = resolvedPlayLabel,
                 playEnabled = playEnabled,
+                playReady = playReady,
                 playPainter = playPainter,
                 playShape = playShape,
                 buttonHeight = buttonHeight,
@@ -813,6 +821,7 @@ internal fun DetailIconAction(
 private fun PlayButton(
     playLabel: String,
     playEnabled: Boolean,
+    playReady: Boolean = false,
     playPainter: Painter,
     playShape: Shape,
     buttonHeight: Dp,
@@ -860,6 +869,16 @@ private fun PlayButton(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (playReady) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "• Ready",
+                        color = Color(0xFF3DDC97),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
             }
         }
 }

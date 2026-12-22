@@ -1166,7 +1166,7 @@ private fun TabletSettingsScreen(
                     start = 40.dp,
                     top = topOffset,
                     end = 40.dp,
-                    bottom = 40.dp + bottomOverlayPadding,
+                    bottom = 72.dp + bottomOverlayPadding,
                 ),
                 scrollThresholdPadding = PaddingValues(top = topOffset, bottom = bottomOverlayPadding),
             ) {

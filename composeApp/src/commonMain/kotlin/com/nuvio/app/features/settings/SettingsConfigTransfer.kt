@@ -799,6 +799,7 @@ internal object SettingsConfigTransfer {
         PlayerSettingsStorage.loadNextEpisodeThresholdPercent()?.let { put("next_episode_threshold_percent", encodeSyncFloat(it)) }
         PlayerSettingsStorage.loadNextEpisodeThresholdMinutesBeforeEnd()?.let { put("next_episode_threshold_minutes_before_end", encodeSyncFloat(it)) }
         PlayerSettingsStorage.loadPreloadNextEpisodeSources()?.let { put("preload_next_episode_sources", encodeSyncBoolean(it)) }
+        PlayerSettingsStorage.loadDetailsPrewarmMode()?.let { put("details_prewarm_mode", encodeSyncString(it)) }
         PlayerSettingsStorage.loadMiniPlayerEnabled()?.let { put("mini_player_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadPrivateViewingEnabled()?.let { put("private_viewing_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadUseLibass()?.let { put("use_libass", encodeSyncBoolean(it)) }
@@ -937,6 +938,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncFloat("next_episode_threshold_percent")?.let { PlayerSettingsStorage.saveNextEpisodeThresholdPercent(it) }
         payload.decodeSyncFloat("next_episode_threshold_minutes_before_end")?.let { PlayerSettingsStorage.saveNextEpisodeThresholdMinutesBeforeEnd(it) }
         payload.decodeSyncBoolean("preload_next_episode_sources")?.let { PlayerSettingsStorage.savePreloadNextEpisodeSources(it) }
+        payload.decodeSyncString("details_prewarm_mode")?.let { PlayerSettingsStorage.saveDetailsPrewarmMode(it) }
         payload.decodeSyncBoolean("mini_player_enabled")?.let { PlayerSettingsStorage.saveMiniPlayerEnabled(it) }
         payload.decodeSyncBoolean("private_viewing_enabled")?.let { PlayerSettingsStorage.savePrivateViewingEnabled(it) }
         payload.decodeSyncBoolean("use_libass")?.let { PlayerSettingsStorage.saveUseLibass(it) }

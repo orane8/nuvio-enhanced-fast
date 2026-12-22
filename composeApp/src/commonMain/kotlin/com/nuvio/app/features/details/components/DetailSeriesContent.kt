@@ -38,7 +38,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
@@ -1573,36 +1576,32 @@ private fun EpisodeListCard(
     }
     val hasAnyRating = tmdbRatingLabel != null || imdbRatingLabel != null || userRating != null
     val formattedDate = remember(video.released) { video.released?.let { formatReleaseDateForDisplay(it) } }
-    Box(
+    val runtimeLabel = video.runtime?.takeIf { it > 0 }?.let { "${it}m" }
+    val metaLine = listOfNotNull(runtimeLabel, formattedDate).joinToString(" · ")
+    val episodeNumber = video.episode
+    val numberedTitle = if (episodeNumber != null) "$episodeNumber. $displayTitle" else displayTitle
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(sizing.cardHeight)
-            .clip(cardShape)
-            .ambientLiquidGlass(
-                shape = cardShape,
-                tint = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                fallback = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                blurRadius = 18.dp,
-            )
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = 0.1f),
-                shape = cardShape,
-            )
+            .background(Color.Black)
             .combinedClickable(
                 enabled = onClick != null || onLongPress != null,
                 onClick = { onClick?.invoke() },
                 onLongClick = onLongPress,
-            ),
+            )
+            .padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .width(sizing.imageWidth)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(topStart = cornerRadius, bottomStart = cornerRadius)),
+                    .width(148.dp)
+                    .height(84.dp)
+                    .clip(RoundedCornerShape(6.dp)),
             ) {
                 val episodeImage = rememberEpisodeImageState(video.thumbnail, fallbackImage)
                 val imageUrl = episodeImage.url
@@ -1618,145 +1617,82 @@ private fun EpisodeListCard(
                         onError = { episodeImage.onError() },
                     )
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surface),
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF1A1A1A)))
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 8.dp, top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (isEpisodic) {
-                        EpisodeCodeBadge(
-                            text = video.episodeBadge(),
-                            textSize = sizing.badgeTextSize,
-                            radius = sizing.badgeRadius,
-                            horizontalPadding = sizing.badgeHorizontalPadding,
-                            verticalPadding = sizing.badgeVerticalPadding,
-                            backgroundAlpha = 0.85f,
-                        )
-                    }
-                    if (downloadItem != null) {
-                        EpisodeDownloadBadge(downloadItem = downloadItem)
-                    }
-                }
-
-                // The check marks any watched episode. The rewatch marker beside it only appears when
-                // the running session has covered this exact episode.
-                val isMarkedRewatched = remember(video.season, video.episode, rewatchedEpisodes) {
-                    video.seasonEpisodeKey()?.let { key -> key in rewatchedEpisodes } ?: false
-                }
-                NuvioAnimatedEpisodeWatchedBadges(
-                    isWatched = isWatched,
-                    isRewatched = isMarkedRewatched,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp),
-                )
-
-                EpisodeAvailabilityBadge(
-                    video = video,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(
-                            start = 8.dp,
-                            end = 8.dp,
-                            bottom = if (progressEntry != null && progressEntry.durationMs > 0L && !progressEntry.isCompleted) {
-                                24.dp
-                            } else {
-                                8.dp
-                            },
-                        ),
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .weight(1f)
-                    .padding(
-                        start = sizing.contentHorizontalPadding,
-                        end = sizing.contentHorizontalPadding,
-                        top = sizing.contentVerticalPadding,
-                        bottom = sizing.contentVerticalPadding,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(sizing.contentSpacing),
-            ) {
-                Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = sizing.titleTextSize,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = sizing.titleLineHeight,
-                        letterSpacing = 0.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = sizing.titleMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                if (formattedDate != null || hasAnyRating) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        formattedDate?.let { date ->
-                            Text(
-                                text = date,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontSize = sizing.metaTextSize,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                progressEntry
+                    ?.takeIf { it.progressFraction > 0f && !it.isEffectivelyCompleted }
+                    ?.let { entry ->
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(Color.White.copy(alpha = 0.25f)),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(entry.progressFraction.coerceIn(0f, 1f))
+                                    .height(3.dp)
+                                    .background(Color(0xFFE50914)),
                             )
                         }
-                        EpisodeRatingBadges(
-                            imdbRating = imdbRatingLabel,
-                            tmdbRating = tmdbRatingLabel,
-                            userRating = userRating,
-                            logoSize = 12.dp,
-                            textSize = sizing.metaTextSize,
-                        )
                     }
-                }
-
-                if (!video.overview.isNullOrBlank() && overviewText != null) {
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = numberedTitle,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (metaLine.isNotBlank()) {
                     Text(
-                        text = overviewText,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = sizing.bodyTextSize,
-                            lineHeight = sizing.bodyLineHeight,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = sizing.overviewMaxLines,
+                        text = metaLine,
+                        color = Color(0xFFA8ADB8),
+                        fontSize = 13.sp,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+            Icon(
+                imageVector = Icons.Rounded.Download,
+                contentDescription = "Download",
+                tint = Color.White,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clickable { onLongPress?.invoke() },
+            )
         }
-
-        progressEntry
-            ?.takeIf { it.progressFraction > 0f && !it.isEffectivelyCompleted }
-            ?.let { entry ->
-                NuvioProgressBar(
-                    progress = entry.progressFraction,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .width(sizing.imageWidth - 24.dp)
-                        .padding(start = 12.dp, bottom = 10.dp),
-                    height = 5.dp,
-                    trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
-                    fillColor = MaterialTheme.colorScheme.primary,
-                )
-            }
+        if (!video.overview.isNullOrBlank() && overviewText != null) {
+            Text(
+                text = overviewText,
+                color = Color(0xFFA8ADB8),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

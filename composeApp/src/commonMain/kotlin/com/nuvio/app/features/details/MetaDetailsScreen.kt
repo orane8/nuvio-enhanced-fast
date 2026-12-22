@@ -70,6 +70,7 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -612,16 +613,6 @@ fun MetaDetailsScreen(
                     if (!meta.type.isEpisodicType()) {
                         val videoId = meta.defaultVideoId?.takeIf { it.isNotBlank() } ?: meta.id
                         StreamsRepository.prefetchStreams(type = meta.type, videoId = videoId)
-                    } else {
-                        val firstEp = meta.videos.firstOrNull { (it.season ?: 0) > 0 } ?: meta.videos.firstOrNull()
-                        if (firstEp != null) {
-                            StreamsRepository.prefetchStreams(
-                                type = meta.type,
-                                videoId = firstEp.id,
-                                season = firstEp.season,
-                                episode = firstEp.episode,
-                            )
-                        }
                     }
                 }
                 LaunchedEffect(
@@ -848,6 +839,35 @@ fun MetaDetailsScreen(
                     }
                 }
                 val primaryVideoId = seriesStreamVideoId ?: seriesAction?.videoId ?: meta.id
+                val prewarmReady by DetailsStreamPrewarmer.ready.collectAsStateWithLifecycle()
+                val streamPrewarmReady = prewarmReady?.videoId == primaryVideoId &&
+                    DetailsStreamPrewarmer.readyFor(primaryVideoId) != null
+                val trailerBlockingPrewarm = heroTrailerPlaybackSource != null && !heroTrailerFinished
+                LaunchedEffect(
+                    meta.id,
+                    meta.type,
+                    primaryVideoId,
+                    seriesAction?.seasonNumber,
+                    seriesAction?.episodeNumber,
+                    trailerBlockingPrewarm,
+                    isLeavingDetails,
+                ) {
+                    if (isLeavingDetails) {
+                        DetailsStreamPrewarmer.cancel()
+                        return@LaunchedEffect
+                    }
+                    kotlinx.coroutines.delay(250L)
+                    DetailsStreamPrewarmer.start(
+                        type = meta.type,
+                        videoId = primaryVideoId,
+                        season = seriesAction?.seasonNumber,
+                        episode = seriesAction?.episodeNumber,
+                        trailerPlaying = trailerBlockingPrewarm,
+                    )
+                }
+                DisposableEffect(meta.id) {
+                    onDispose { DetailsStreamPrewarmer.cancel() }
+                }
                 val shufflePoolEmpty = shuffleSettings.enabled && seriesAction == null
                 val isPrimaryPlayEnabled = shufflePoolEmpty || playbackAvailability.canPlay(
                     type = meta.type,
@@ -1373,6 +1393,7 @@ fun MetaDetailsScreen(
                                                         TabletDetailHeroActions(
                                                             playLabel = playButtonLabel,
                                                             playEnabled = isPrimaryPlayEnabled,
+                                                            playReady = streamPrewarmReady,
                                                             isSaved = isSaved,
                                                             isWatched = isWatched,
                                                             shuffleEnabled = shuffleSettings.enabled,
@@ -1434,6 +1455,7 @@ fun MetaDetailsScreen(
                                         contentMaxWidth = if (isTablet && !useTabletLayout) contentMaxWidth else Dp.Unspecified,
                                         playButtonLabel = playButtonLabel,
                                         isPrimaryPlayEnabled = isPrimaryPlayEnabled,
+                                        playReady = streamPrewarmReady,
                                         isSaved = isSaved,
                                         isWatched = isWatched,
                                         onPrimaryPlayClick = onPrimaryPlayClick,
@@ -2216,14 +2238,14 @@ private fun DetailHeaderOverlay(
                     .fillMaxWidth()
                     .wrapContentWidth(Alignment.End)
                     .padding(
-                        end = 16.dp,
+                        end = 12.dp,
                         top = maxOf(
                             WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
                             platformPhysicalTopInset(),
                         ) + 8.dp,
                     )
                     .zIndex(2f)
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.38f))
                     .clickable(role = Role.Button, onClick = airPlayAction),
@@ -2311,6 +2333,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     contentMaxWidth: Dp,
     playButtonLabel: String,
     isPrimaryPlayEnabled: Boolean,
+    playReady: Boolean = false,
     isSaved: Boolean,
     isWatched: Boolean,
     onPrimaryPlayClick: () -> Unit,
@@ -2412,6 +2435,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     horizontalScrollPadding = contentHorizontalPadding,
                     playButtonLabel = playButtonLabel,
                     isPrimaryPlayEnabled = isPrimaryPlayEnabled,
+                    playReady = playReady,
                     isSaved = isSaved,
                     isWatched = isWatched,
                     onPrimaryPlayClick = onPrimaryPlayClick,
@@ -2523,6 +2547,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                         DetailActions(
                             playLabel = playButtonLabel,
                             playEnabled = isPrimaryPlayEnabled,
+                            playReady = playReady,
                             isSaved = isSaved,
                             isWatched = isWatched,
                             isTablet = isTablet,
@@ -2591,6 +2616,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                                 horizontalScrollPadding = contentHorizontalPadding,
                                 playButtonLabel = playButtonLabel,
                                 isPrimaryPlayEnabled = isPrimaryPlayEnabled,
+                                playReady = playReady,
                                 isSaved = isSaved,
                                 isWatched = isWatched,
                                 onPrimaryPlayClick = onPrimaryPlayClick,
@@ -2763,6 +2789,7 @@ private fun ConfiguredMetaSections(
     horizontalScrollPadding: Dp,
     playButtonLabel: String,
     isPrimaryPlayEnabled: Boolean,
+    playReady: Boolean = false,
     isSaved: Boolean,
     isWatched: Boolean,
     onPrimaryPlayClick: () -> Unit,
@@ -2838,6 +2865,7 @@ private fun ConfiguredMetaSections(
                 DetailActions(
                     playLabel = playButtonLabel,
                     playEnabled = isPrimaryPlayEnabled,
+                    playReady = playReady,
                     isSaved = isSaved,
                     isWatched = isWatched,
                     isTablet = isTablet,

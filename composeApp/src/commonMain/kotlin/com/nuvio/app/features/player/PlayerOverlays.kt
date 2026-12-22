@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
@@ -298,107 +299,107 @@ internal fun ErrorModal(
     onChooseAnotherSource: (() -> Unit)? = null,
     onTryNextSource: (() -> Unit)? = null,
 ) {
+    var showTechnical by remember { mutableStateOf(false) }
+    val plainMessage = message
+        .replace(Regex("\\[[^\\]]+\\]\\s*"), "")
+        .trim()
+        .ifBlank { "This stream didn't start. You can try the next source or pick another one." }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.9f)),
+            .background(Color.Black.copy(alpha = 0.72f)),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp),
+                .padding(horizontal = 28.dp)
+                .widthIn(max = 360.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xE61C1C1E))
+                .padding(horizontal = 22.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE50914)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            }
             Text(
-                text = stringResource(Res.string.compose_player_playback_error),
-                style = MaterialTheme.nuvioTypeScale.displaySm.copy(fontWeight = FontWeight.Bold),
+                text = "Couldn't play this stream",
+                style = MaterialTheme.nuvioTypeScale.titleLg.copy(fontWeight = FontWeight.Bold),
                 color = Color.White,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = message,
-                style = MaterialTheme.nuvioTypeScale.bodyLg.copy(lineHeight = 24.sp),
+                text = if (showTechnical) message else plainMessage,
+                style = MaterialTheme.nuvioTypeScale.bodyMd.copy(lineHeight = 20.sp),
                 color = Color.White.copy(alpha = 0.72f),
                 textAlign = TextAlign.Center,
-                maxLines = 4,
+                maxLines = if (showTechnical) 8 else 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (onTryAgain != null) {
-                Surface(
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .widthIn(min = 180.dp, max = 260.dp)
-                        .clickable(onClick = onTryAgain),
-                    color = Color.White,
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text(
-                        text = "Try again",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.Bold),
-                        color = Color.Black,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            if (onTryNextSource != null) {
-                Surface(
-                    modifier = Modifier
-                        .widthIn(min = 180.dp, max = 260.dp)
-                        .clickable(onClick = onTryNextSource),
-                    color = Color(0xFFE50914),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text(
-                        text = "Try Next Source",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            if (onChooseAnotherSource != null) {
-                Surface(
-                    modifier = Modifier
-                        .widthIn(min = 180.dp, max = 260.dp)
-                        .clickable(onClick = onChooseAnotherSource),
-                    color = Color(0xFF262626),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text(
-                        text = "Choose another source",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            Surface(
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .widthIn(min = 180.dp, max = 260.dp)
-                    .clickable(onClick = onDismiss),
-                color = MaterialTheme.colorScheme.primary,
-                shape = RoundedCornerShape(12.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (onTryNextSource != null) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(onClick = onTryNextSource),
+                        color = Color(0xFFE50914),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text(
+                            text = "Try Next Source",
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                if (onChooseAnotherSource != null) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(onClick = onChooseAnotherSource),
+                        color = Color.White.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text(
+                            text = "Choose Source",
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = stringResource(Res.string.compose_player_go_back),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    textAlign = TextAlign.Center,
+                    text = "Go back",
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.clickable(onClick = onDismiss),
+                )
+                Text("·", color = Color.White.copy(alpha = 0.4f))
+                Text(
+                    text = if (showTechnical) "Hide details" else "Technical details ›",
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.clickable { showTechnical = !showTechnical },
+                )
+            }
+            if (onTryAgain != null) {
+                Text(
+                    text = "Try again",
+                    color = Color.White.copy(alpha = 0.55f),
+                    modifier = Modifier.clickable(onClick = onTryAgain),
                 )
             }
         }

@@ -5,7 +5,12 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.streams.SmartStreamPreferencesSheet
 import com.nuvio.app.features.streams.SmartStreamSettingsRepository
 import com.nuvio.app.features.streams.SmartResolutionLimit
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -74,7 +79,46 @@ internal fun PlaybackStreamSettings(
         PluginsUiState(pluginsEnabled = false)
     }
     val hapticFeedback = LocalHapticFeedback.current
-    Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
+    Column(
+        modifier = Modifier.padding(bottom = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp),
+    ) {
+        SettingsSection(
+            title = "BACKGROUND PRE-WARMING",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                Text(
+                    text = "Pre-warm on Details Page",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("wifi" to "Wi-Fi Only", "always" to "Always", "off" to "Off").forEach { (value, label) ->
+                        val selected = settings.detailsPrewarmMode == value
+                        Text(
+                            text = label,
+                            color = if (selected) Color.Black else Color.White,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) Color.White else Color(0xFF2A2A2A))
+                                .clickable {
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    PlayerSettingsRepository.setDetailsPrewarmMode(value)
+                                }
+                                .padding(vertical = 10.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
         SettingsSection(
             title = "INSTANT PLAY",
             isTablet = isTablet,

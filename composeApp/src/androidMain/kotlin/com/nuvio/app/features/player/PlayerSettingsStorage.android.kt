@@ -144,6 +144,7 @@ actual object PlayerSettingsStorage {
     private const val playbackStartBufferSecondsKey = "playback_start_buffer_seconds"
     private const val playbackTargetBufferMbKey = "playback_target_buffer_mb"
     private const val preloadNextEpisodeSourcesKey = "preload_next_episode_sources"
+    private const val detailsPrewarmModeKey = "details_prewarm_mode"
     private const val privateViewingEnabledKey = "private_viewing_enabled"
     private const val skipIntroEnabledKey = "skip_intro_enabled"
     private const val streamAutoPlayModeKey = "stream_auto_play_mode"
@@ -233,6 +234,7 @@ actual object PlayerSettingsStorage {
         nextEpisodeThresholdPercentKey,
         nextEpisodeThresholdMinutesBeforeEndKey,
         preloadNextEpisodeSourcesKey,
+        detailsPrewarmModeKey,
         miniPlayerEnabledKey,
         stillWatchingEnabledKey,
         stillWatchingEpisodeThresholdKey,
@@ -1963,6 +1965,16 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadDetailsPrewarmMode(): String? =
+        preferences?.getString(ProfileScopedKey.of(detailsPrewarmModeKey), null)
+
+    actual fun saveDetailsPrewarmMode(mode: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of(detailsPrewarmModeKey), mode)
+            ?.apply()
+    }
+
     actual fun loadMiniPlayerEnabled(): Boolean? =
         preferences?.let { sharedPreferences ->
             val key = ProfileScopedKey.of(miniPlayerEnabledKey)
@@ -2321,6 +2333,7 @@ actual object PlayerSettingsStorage {
         loadNextEpisodeThresholdPercent()?.let { put(nextEpisodeThresholdPercentKey, encodeSyncFloat(it)) }
         loadNextEpisodeThresholdMinutesBeforeEnd()?.let { put(nextEpisodeThresholdMinutesBeforeEndKey, encodeSyncFloat(it)) }
         loadPreloadNextEpisodeSources()?.let { put(preloadNextEpisodeSourcesKey, encodeSyncBoolean(it)) }
+        loadDetailsPrewarmMode()?.let { put(detailsPrewarmModeKey, encodeSyncString(it)) }
         loadMiniPlayerEnabled()?.let { put(miniPlayerEnabledKey, encodeSyncBoolean(it)) }
         loadStillWatchingEnabled()?.let { put(stillWatchingEnabledKey, encodeSyncBoolean(it)) }
         loadStillWatchingEpisodeThreshold()?.let { put(stillWatchingEpisodeThresholdKey, encodeSyncInt(it)) }
@@ -2418,6 +2431,7 @@ actual object PlayerSettingsStorage {
         payload.decodeSyncFloat(nextEpisodeThresholdPercentKey)?.let(::saveNextEpisodeThresholdPercent)
         payload.decodeSyncFloat(nextEpisodeThresholdMinutesBeforeEndKey)?.let(::saveNextEpisodeThresholdMinutesBeforeEnd)
         payload.decodeSyncBoolean(preloadNextEpisodeSourcesKey)?.let(::savePreloadNextEpisodeSources)
+        payload.decodeSyncString(detailsPrewarmModeKey)?.let(::saveDetailsPrewarmMode)
         payload.decodeSyncBoolean(miniPlayerEnabledKey)?.let(::saveMiniPlayerEnabled)
         payload.decodeSyncBoolean(stillWatchingEnabledKey)?.let(::saveStillWatchingEnabled)
         payload.decodeSyncInt(stillWatchingEpisodeThresholdKey)?.let(::saveStillWatchingEpisodeThreshold)

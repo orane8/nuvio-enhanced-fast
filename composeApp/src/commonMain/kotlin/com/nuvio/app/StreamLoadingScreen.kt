@@ -3,12 +3,15 @@ package com.nuvio.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -71,12 +74,31 @@ internal fun StreamLoadingScreen(
                 modifier = Modifier.size(24.dp),
             )
         }
-        CircularProgressIndicator(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(48.dp),
-            color = NetflixLoadingRed,
-            strokeWidth = 4.dp,
-        )
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(48.dp),
+                color = NetflixLoadingRed,
+                strokeWidth = 4.dp,
+            )
+            if (showStatus) {
+                val loaded = state.groups.count { !it.isLoading }
+                val total = state.groups.size.coerceAtLeast(1)
+                val status = when {
+                    preparingPlayback || resolvingDebridStream || resolvingYouTubeStream ->
+                        preparingMessage?.takeIf { it.isNotBlank() } ?: "Opening the stream…"
+                    loaded in 1 until total -> "Trying backup source ($loaded/$total)…"
+                    else -> "Finding the best source…"
+                }
+                Text(
+                    text = status,
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
+            }
+        }
     }
 }

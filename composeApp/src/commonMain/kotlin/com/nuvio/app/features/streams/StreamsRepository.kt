@@ -470,7 +470,12 @@ object StreamsRepository {
                         )
                     }
                     val allLoaded = groups.none { it.isLoading }
+                    val warmed = com.nuvio.app.features.details.DetailsStreamPrewarmer.readyFor(videoId)
+                    val top = ranking.ranked.firstOrNull()?.stream
+                    val probedReady = top != null && HttpStreamSpeedProber.reachableResolvedUrl(top) != null
                     when {
+                        warmed != null -> settleAutoPlay(StreamAutoPlayEvaluation(warmed.stream, listOf(warmed.stream)))
+                        probedReady -> settleAutoPlay(smartEvaluation(ranking))
                         allLoaded -> settleAutoPlay(smartEvaluation(ranking))
                         timeoutElapsed && ranking.ranked.isNotEmpty() -> settleAutoPlay(smartEvaluation(ranking))
                     }

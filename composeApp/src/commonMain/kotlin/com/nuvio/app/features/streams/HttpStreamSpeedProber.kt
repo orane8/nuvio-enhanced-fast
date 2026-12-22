@@ -114,6 +114,13 @@ internal object HttpStreamSpeedProber {
      * Non-blocking: uses any already-completed probe results to prefer faster reachable hosts
      * among the top candidates and substitutes resolved redirect URLs so mpv skips redirect hops.
      */
+    fun reachableResolvedUrl(stream: StreamItem): String? {
+        val original = stream.directPlaybackUrl ?: return null
+        val probe = synchronizedSnapshot(Clock.System.now().toEpochMilliseconds())[original] ?: return null
+        if (!probe.isReachable) return null
+        return probe.resolvedUrl.ifBlank { original }
+    }
+
     fun rankWithProbes(candidates: List<StreamItem>): List<StreamItem> {
         if (candidates.isEmpty()) return candidates
         val nowMs = Clock.System.now().toEpochMilliseconds()

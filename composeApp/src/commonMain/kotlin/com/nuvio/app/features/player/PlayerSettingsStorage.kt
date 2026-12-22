@@ -240,6 +240,8 @@ internal expect object PlayerSettingsStorage {
     fun saveNextEpisodeThresholdMinutesBeforeEnd(minutes: Float)
     fun loadPreloadNextEpisodeSources(): Boolean?
     fun savePreloadNextEpisodeSources(enabled: Boolean)
+    fun loadDetailsPrewarmMode(): String?
+    fun saveDetailsPrewarmMode(mode: String)
     fun loadMiniPlayerEnabled(): Boolean?
     fun saveMiniPlayerEnabled(enabled: Boolean)
     fun loadPrivateViewingEnabled(): Boolean?
