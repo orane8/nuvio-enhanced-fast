@@ -92,6 +92,20 @@ private val ContinueWatchingNewEpisodeBadgeColor = Color(0xFF1D4ED8)
 internal val ContinueWatchingNewSeasonBadgeColor = Color(0xFFB45309)
 internal val ContinueWatchingPremiereBadgeColor = Color(0xFF7C3AED)
 private const val ContinueWatchingLandscapeCardScale = 1.2f
+
+/** Continue Watching portrait cards are about 14% shorter than the old 2:3 poster plus footer. */
+private const val ContinueWatchingPortraitCardHeightScale = 0.86f
+private val ContinueWatchingPortraitFooterHeight = 40.dp
+
+private fun continueWatchingPortraitPosterHeight(widthDp: Int): Dp {
+    val posterHeight = (widthDp * 3f / 2f).dp
+    val fullCardHeight = posterHeight + ContinueWatchingPortraitFooterHeight
+    return fullCardHeight * ContinueWatchingPortraitCardHeightScale - ContinueWatchingPortraitFooterHeight
+}
+
+private fun continueWatchingPortraitCardHeight(widthDp: Int): Dp =
+    continueWatchingPortraitPosterHeight(widthDp) + ContinueWatchingPortraitFooterHeight
+
 internal val HomeContinueWatchingSectionBottomPadding = 12.dp
 
 internal fun continueWatchingLandscapeCardWidth(basePosterWidthDp: Int): Dp =
@@ -108,7 +122,7 @@ internal fun continueWatchingSectionHeightEstimate(
     val headerHeight = NuvioTokens.Space.s40
     val headerToRowGap = NuvioTokens.Space.s8 + NuvioTokens.Space.s2
     val rowHeight = when (style) {
-        ContinueWatchingSectionStyle.Card -> (basePosterWidthDp * 3f / 2f).dp + 40.dp
+        ContinueWatchingSectionStyle.Card -> continueWatchingPortraitCardHeight(basePosterWidthDp)
         ContinueWatchingSectionStyle.Wide -> layout.wideCardHeight
         ContinueWatchingSectionStyle.Poster -> layout.posterCardHeight + layout.posterTitleBlockHeight
     }
@@ -702,7 +716,7 @@ private fun ContinueWatchingCard(
     // episode / time-left info plus Info and More actions.
     val posterCardStyle = rememberPosterCardStyleUiState()
     val cardWidth = posterCardStyle.widthDp.dp
-    val posterHeight = (posterCardStyle.widthDp * 3f / 2f).dp
+    val posterHeight = continueWatchingPortraitPosterHeight(posterCardStyle.widthDp)
     val cardShape = RoundedCornerShape(10.dp)
     val imageUrl = item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
     val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
