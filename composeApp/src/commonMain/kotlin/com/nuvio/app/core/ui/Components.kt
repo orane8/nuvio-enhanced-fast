@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
@@ -609,12 +610,29 @@ fun NuvioToastHost(
                 tonalElevation = tokens.elevation.raised,
                 shadowElevation = tokens.elevation.overlay,
             ) {
-                Text(
-                    text = currentToast.message,
-                    modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.textPrimary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = currentToast.message,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.colors.textPrimary,
+                    )
+                    currentToast.action?.let { action ->
+                        Text(
+                            text = action.label,
+                            modifier = Modifier
+                                .clickable(role = Role.Button) {
+                                    action.onClick()
+                                    NuvioToastController.dismiss(currentToast.id)
+                                }
+                                .padding(horizontal = NuvioTokens.Space.s16, vertical = 14.dp),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = tokens.colors.textPrimary,
+                        )
+                    }
+                }
             }
         }
     }
@@ -627,11 +645,17 @@ enum class NuvioToastPlacement {
     PlayerBottom,
 }
 
+data class NuvioToastAction(
+    val label: String,
+    val onClick: () -> Unit,
+)
+
 data class NuvioToastMessage(
     val id: Long,
     val message: String,
     val durationMillis: Long,
     val placement: NuvioToastPlacement = NuvioToastPlacement.Top,
+    val action: NuvioToastAction? = null,
 )
 
 object NuvioToastController {
@@ -643,6 +667,7 @@ object NuvioToastController {
         message: String,
         durationMillis: Long = 2500L,
         placement: NuvioToastPlacement = NuvioToastPlacement.Top,
+        action: NuvioToastAction? = null,
     ) {
         nextToastId += 1L
         _currentToast.value = NuvioToastMessage(
@@ -650,6 +675,7 @@ object NuvioToastController {
             message = message,
             durationMillis = durationMillis,
             placement = placement,
+            action = action,
         )
     }
 

@@ -1,5 +1,10 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.features.details.DetailsPrewarmTarget
+import com.nuvio.app.features.details.DetailsStreamPrewarmer
+import com.nuvio.app.features.downloads.DownloadNetworkGuard
+import com.nuvio.app.features.watchprogress.ContinueWatchingRemoval
+import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.isIos
 
 import androidx.compose.animation.Crossfade
@@ -152,6 +157,9 @@ import com.nuvio.app.features.home.components.rememberContinueWatchingLayout
 import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+
+/** Cards visible without scrolling; warming more would search add-ons for titles nobody opens. */
+private const val HomePrewarmCount = 3
 
 @Composable
 fun HomeScreen(
@@ -695,8 +703,13 @@ fun HomeScreen(
         activeProfileId, allContinueWatchingItems, shuffleCandidates,
         watchProgressUiState.entries, watchedUiState.watchedKeys, visibleContinueWatchingEntries,
     )
-    val shuffledContinueWatchingItems = remember(rawShuffledContinueWatchingItems, cwPosterPattern) {
-        rawShuffledContinueWatchingItems.withCustomPosterUrls(cwPosterPattern)
+    val removedContinueWatchingKeys by ContinueWatchingRemoval.hiddenKeys.collectAsStateWithLifecycle()
+    val shuffledContinueWatchingItems = remember(
+        rawShuffledContinueWatchingItems, cwPosterPattern, removedContinueWatchingKeys,
+    ) {
+        rawShuffledContinueWatchingItems
+            .filterNot { continueWatchingItemKey(it) in removedContinueWatchingKeys }
+            .withCustomPosterUrls(cwPosterPattern)
     }
     val (continueWatchingItems, upcomingItems) = remember(
         shuffledContinueWatchingItems,
@@ -708,22 +721,19 @@ fun HomeScreen(
         )
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
-    val homePrewarmItem = continueWatchingItems.firstOrNull() ?: upcomingItems.firstOrNull()
-    ScreenActivityEffect(
-        homePrewarmItem?.videoId,
-        homePrewarmItem?.seasonNumber,
-        homePrewarmItem?.episodeNumber,
-    ) { active ->
-        if (!active) return@ScreenActivityEffect
-        val item = homePrewarmItem ?: return@ScreenActivityEffect
-        if (item.videoId.isBlank()) return@ScreenActivityEffect
-        com.nuvio.app.features.details.DetailsStreamPrewarmer.start(
-            type = item.parentMetaType,
-            videoId = item.videoId,
-            season = item.seasonNumber,
-            episode = item.episodeNumber,
-            trailerPlaying = false,
-        )
+    val homePrewarmTargets = remember(continueWatchingItems, upcomingItems) {
+        continueWatchingItems.ifEmpty { upcomingItems.take(1) }.take(HomePrewarmCount).map { item ->
+            DetailsPrewarmTarget(
+                type = item.parentMetaType,
+                videoId = item.videoId,
+                season = item.seasonNumber,
+                episode = item.episodeNumber,
+            )
+        }
+    }
+    val homePrewarmTransport by DownloadNetworkGuard.transportState.collectAsStateWithLifecycle()
+    ScreenActivityEffect(homePrewarmTargets, homePrewarmTransport) { active ->
+        if (active && homePrewarmTargets.isNotEmpty()) DetailsStreamPrewarmer.startAll(homePrewarmTargets)
     }
     // Continue Watching carries no genre data, so a Categories selection hides it (like Netflix).
     val netflixContinueWatchingItems = remember(continueWatchingItems, netflixFilter, netflixCategory) {

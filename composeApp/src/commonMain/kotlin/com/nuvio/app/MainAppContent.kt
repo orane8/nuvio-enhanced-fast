@@ -88,7 +88,10 @@ import com.nuvio.app.core.ui.NuvioFloatingPrompt
 import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.NuvioToastAction
 import com.nuvio.app.core.ui.NuvioToastHost
+import com.nuvio.app.features.watchprogress.ContinueWatchingRemoval
+import com.nuvio.app.features.watchprogress.ContinueWatchingRemovalQueue
 import com.nuvio.app.core.ui.NuvioToastPlacement
 import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
@@ -861,6 +864,7 @@ internal fun MainAppContent(
                     AppVisibility.Background -> {
                         UsenetRepository.onAppBackgrounded()
                         SyncManager.stopPeriodicNuvioSyncPull()
+                        ContinueWatchingRemoval.commitNow()
                         WatchProgressRepository.flushPendingWrites()
                     }
                 }
@@ -1255,6 +1259,7 @@ internal fun MainAppContent(
             startFromBeginning: Boolean,
             forceExternalPlayer: Boolean = false,
         ) {
+            ContinueWatchingRemoval.keepIfPlaying(parentMetaId)
             val targetResumePositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L)
             val targetResumeProgressFraction = if (startFromBeginning) null else resumeProgressFraction
 
@@ -1681,6 +1686,8 @@ internal fun MainAppContent(
             openContinueWatching(item, true, false)
         }
 
+        val continueWatchingRemovedMessage = stringResource(Res.string.cw_removed_message)
+        val undoLabel = stringResource(Res.string.action_undo)
         val onContinueWatchingRemove: (ContinueWatchingItem) -> Unit = { item ->
             continueWatchingDisintegrationRequests.arm(continueWatchingItemKey(item))
             // A card of a run the account is in is dropped by closing the session: that takes it out
@@ -1720,16 +1727,28 @@ internal fun MainAppContent(
                         .distinct()
                         .forEach(ContinueWatchingPreferencesRepository::removeDismissedNextUpKeysForContent)
                 }
-            } else if (item.isNextUp) {
-                ContinueWatchingPreferencesRepository.addDismissedNextUpKey(
-                    nextUpDismissKey(
-                        item.parentMetaId,
-                        item.nextUpSeedSeasonNumber,
-                        item.nextUpSeedEpisodeNumber,
-                    ),
-                )
             } else {
-                WatchProgressRepository.removeProgress(contentId = item.parentMetaId)
+                val removalKey = continueWatchingItemKey(item)
+                val removalProfileId = ProfileRepository.activeProfileId
+                ContinueWatchingRemoval.remove(key = removalKey, contentId = item.parentMetaId) {
+                    if (ProfileRepository.activeProfileId != removalProfileId) return@remove
+                    if (item.isNextUp) {
+                        ContinueWatchingPreferencesRepository.addDismissedNextUpKey(
+                            nextUpDismissKey(
+                                item.parentMetaId,
+                                item.nextUpSeedSeasonNumber,
+                                item.nextUpSeedEpisodeNumber,
+                            ),
+                        )
+                    } else {
+                        WatchProgressRepository.removeProgress(contentId = item.parentMetaId)
+                    }
+                }
+                NuvioToastController.show(
+                    message = continueWatchingRemovedMessage,
+                    durationMillis = ContinueWatchingRemovalQueue.UNDO_WINDOW_MS,
+                    action = NuvioToastAction(undoLabel) { ContinueWatchingRemoval.undo(removalKey) },
+                )
             }
         }
 

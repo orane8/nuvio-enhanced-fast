@@ -5,12 +5,18 @@ import com.nuvio.app.core.network.createApiHttpClient
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.downloads.DownloadNetworkGuard
+import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.rankedSourceFallbackCandidates
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.streams.HttpStreamSpeedProber
 import com.nuvio.app.features.streams.InstalledStreamAddonTarget
+import com.nuvio.app.features.streams.SmartStreamRanking
+import com.nuvio.app.features.streams.SmartStreamSettingsRepository
+import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamLinkProbe
+import com.nuvio.app.features.streams.currentSmartDeviceProfile
 import com.nuvio.app.features.streams.StreamLoadCompletion
 import com.nuvio.app.features.streams.StreamSearchSessions
 import com.nuvio.app.features.streams.StreamSearchTargets
@@ -22,17 +28,16 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.URLBuilder
-import io.ktor.http.encodedPath
-import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
@@ -52,54 +57,73 @@ internal data class DetailsPrewarmReady(
     val videoId: String,
     val stream: StreamItem,
     val resolvedUrl: String,
+    val originalUrl: String,
     val readyAtMs: Long,
 )
 
+internal data class DetailsPrewarmTarget(
+    val type: String,
+    val videoId: String,
+    val season: Int?,
+    val episode: Int?,
+)
+
 /**
- * Warms the resume/next-up stream while Details is open, then hands the resolved URL
- * to Instant Play when the user taps Play.
+ * Finds a stream for titles the user is likely to play next, then hands its URL to Instant Play.
+ * Ready appears with the first direct stream; a better one replaces it once its link is confirmed.
  */
 internal object DetailsStreamPrewarmer {
     private const val FRESH_MS = 4 * 60 * 1000L
     private const val WARM_BYTES = 262_143
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private const val STAGGER_MS = 1_200L
+    private const val MAX_VERIFY = 4
+    // One thread, so results of several titles never touch the slots at the same time.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val client by lazy { createApiHttpClient() }
-    private var job: Job? = null
-    private var warmJob: Job? = null
-    private var activeVideoId: String? = null
-    private val _ready = MutableStateFlow<DetailsPrewarmReady?>(null)
-    val ready: StateFlow<DetailsPrewarmReady?> = _ready.asStateFlow()
+    private val slots = MutableStateFlow<Map<String, Slot>>(emptyMap())
+    private val _ready = MutableStateFlow<Map<String, DetailsPrewarmReady>>(emptyMap())
+    val ready: StateFlow<Map<String, DetailsPrewarmReady>> = _ready.asStateFlow()
+
+    private class Slot(val target: DetailsPrewarmTarget) {
+        var search: Job? = null
+        var verify: Job? = null
+        val found = mutableListOf<StreamItem>()
+        val dead = mutableSetOf<String>()
+        var chosenUrl: String? = null
+        var searchDone = false
+    }
 
     fun mode(): DetailsPrewarmMode {
         PlayerSettingsRepository.ensureLoaded()
         return DetailsPrewarmMode.parse(PlayerSettingsRepository.uiState.value.detailsPrewarmMode)
     }
 
-    fun readyFor(videoId: String): DetailsPrewarmReady? {
-        val current = _ready.value ?: return null
-        if (current.videoId != videoId) return null
-        if (Clock.System.now().toEpochMilliseconds() - current.readyAtMs > FRESH_MS) return null
-        return current
+    fun readyFor(videoId: String): DetailsPrewarmReady? =
+        _ready.value[videoId]?.takeIf { nowMs() - it.readyAtMs <= FRESH_MS }
+
+    /** Stops searching for [videoId]. A link check already running still finishes, so Play can use it. */
+    fun cancel(videoId: String) {
+        slots.value[videoId]?.search?.cancel()
     }
 
-    fun cancel() {
-        job?.cancel()
-        job = null
-        // Keep the redirect/HLS warmup running so Play can still receive the final URL
-        // after Details leaves the screen.
-        activeVideoId = null
+    /** Drops a stream that turned out not to play, so the next tap looks for another one. */
+    fun forget(videoId: String) {
+        slots.value[videoId]?.let { it.search?.cancel(); it.verify?.cancel() }
+        slots.update { it - videoId }
+        _ready.update { it - videoId }
     }
 
-    /** Latest resolved URL for a ready title, waiting briefly if redirect warmup is still running. */
+    /** Latest resolved URL for a ready title, waiting briefly if its link is still being checked. */
     suspend fun resolvedReady(videoId: String, waitMs: Long = 700L): DetailsPrewarmReady? {
         val current = readyFor(videoId) ?: return null
-        val warming = warmJob
-        if (warming != null && warming.isActive) {
-            withTimeoutOrNull(waitMs) { warming.join() }
+        val checking = slots.value[videoId]?.verify
+        if (checking != null && checking.isActive) {
+            withTimeoutOrNull(waitMs) { checking.join() }
         }
         return readyFor(videoId) ?: current
     }
 
+    /** Warms the title that is open, ahead of any others still searching. */
     fun start(
         type: String,
         videoId: String,
@@ -107,58 +131,123 @@ internal object DetailsStreamPrewarmer {
         episode: Int?,
         trailerPlaying: Boolean,
     ) {
-        if (videoId.isBlank()) {
-            cancel()
-            return
-        }
         // A hero trailer must not cancel stream pre-warm. Amanda taps Play
         // immediately, and Ready has to appear while the trailer is starting.
+        startAll(listOf(DetailsPrewarmTarget(type, videoId, season, episode)))
+    }
+
+    /** Warms [targets] in order, a moment apart so the first one gets the connection to itself. */
+    fun startAll(targets: List<DetailsPrewarmTarget>) {
+        val wanted = targets.filter { it.videoId.isNotBlank() }.distinctBy { it.videoId }
         val mode = mode()
         if (mode == DetailsPrewarmMode.Off) {
-            cancel()
-            _ready.value = null
+            slots.value.keys.forEach(::forget)
+            _ready.value = emptyMap()
             return
         }
         if (mode == DetailsPrewarmMode.WifiOnly && !runCatching { DownloadNetworkGuard.isOnWifi() }.getOrDefault(false)) {
-            // The iOS path monitor reports false until its first callback. The Details
-            // screen retries when transportState changes, so do not treat this as final.
+            // The iOS path monitor reports false until its first callback. The screens
+            // retry when transportState changes, so do not treat this as final.
             return
         }
-        if (activeVideoId == videoId && job?.isActive == true) return
-        if (readyFor(videoId) != null) return
-        cancel()
-        warmJob?.cancel()
-        warmJob = null
-        activeVideoId = videoId
-        _ready.value = null
-        job = scope.launch {
-            collectStreams(type, videoId, season, episode) { stream ->
-                val original = directUrl(stream) ?: return@collectStreams
-                if (activeVideoId != videoId || _ready.value?.videoId == videoId) return@collectStreams
-                // Show Ready as soon as the first direct stream arrives. The small
-                // range warm-up continues in the background and must not delay the pill.
-                _ready.value = DetailsPrewarmReady(
-                    videoId = videoId,
-                    stream = stream.copy(url = original),
-                    resolvedUrl = original,
-                    readyAtMs = Clock.System.now().toEpochMilliseconds(),
-                )
-                warmJob?.cancel()
-                warmJob = scope.launch {
-                    val headers = stream.behaviorHints.proxyHeaders?.request.orEmpty()
-                    val resolved = warm(original, headers) ?: original
-                    val current = _ready.value
-                    if (current?.videoId == videoId) {
-                        _ready.value = current.copy(
-                            stream = stream.copy(url = resolved),
-                            resolvedUrl = resolved,
-                        )
-                    }
+        val wantedIds = wanted.mapTo(mutableSetOf()) { it.videoId }
+        slots.value.keys.filterNot { it in wantedIds }.forEach(::cancel)
+        _ready.update { ready -> ready.filterValues { nowMs() - it.readyAtMs <= FRESH_MS } }
+        slots.update { all -> all.filterKeys { it in wantedIds || it in _ready.value } }
+
+        var queued = 0
+        wanted.forEach { target ->
+            val existing = slots.value[target.videoId]
+            if (existing?.search?.isActive == true) return@forEach
+            if (readyFor(target.videoId) != null) return@forEach
+            forget(target.videoId)
+            val slot = Slot(target)
+            val waitMs = STAGGER_MS * queued++
+            slots.update { it + (target.videoId to slot) }
+            slot.search = scope.launch {
+                delay(waitMs)
+                collectStreams(target.type, target.videoId, target.season, target.episode) { streams ->
+                    slot.found += streams.filter { directUrl(it) != null }
+                    improve(slot)
+                }
+                slot.searchDone = true
+                improve(slot)
+            }
+        }
+    }
+
+    private fun improve(slot: Slot) {
+        val best = ranked(slot).firstOrNull() ?: return
+        val bestUrl = directUrl(best) ?: return
+        if (bestUrl == slot.chosenUrl) return
+        slot.chosenUrl = bestUrl
+        if (readyFor(slot.target.videoId) == null) publish(slot, best, bestUrl)
+        slot.verify?.cancel()
+        slot.verify = scope.launch {
+            repeat(MAX_VERIFY) {
+                val candidate = ranked(slot).firstOrNull() ?: return@repeat
+                val url = directUrl(candidate) ?: return@repeat
+                slot.chosenUrl = url
+                val headers = candidate.behaviorHints.proxyHeaders?.request.orEmpty()
+                val resolved = StreamLinkProbe.resolve(url, headers, timeoutMs = 4_000L, readBytes = WARM_BYTES)
+                if (resolved != null) {
+                    publish(slot, candidate, resolved)
                     warmHls(resolved, headers)
+                    return@launch
+                }
+                slot.dead += url
+                _ready.update { ready ->
+                    if (ready[slot.target.videoId]?.originalUrl == url) ready - slot.target.videoId else ready
                 }
             }
         }
     }
+
+    private fun publish(slot: Slot, stream: StreamItem, url: String) {
+        // A newer search for the same title owns the entry now.
+        if (slots.value[slot.target.videoId] !== slot) return
+        _ready.update {
+            it + (
+                slot.target.videoId to DetailsPrewarmReady(
+                    videoId = slot.target.videoId,
+                    stream = stream.copy(url = url),
+                    resolvedUrl = url,
+                    originalUrl = directUrl(stream) ?: url,
+                    readyAtMs = nowMs(),
+                )
+            )
+        }
+    }
+
+    private fun ranked(slot: Slot): List<StreamItem> {
+        val live = slot.found.filterNot { directUrl(it) in slot.dead }
+        val isEpisode = slot.target.season != null
+        val settings = PlayerSettingsRepository.uiState.value
+        val smartSettings = SmartStreamSettingsRepository.state.value
+        val debridEnabled = DebridSettingsRepository.snapshot().canResolvePlayableLinks
+        val ranked = if (!smartSettings.autoPlay && settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
+            rankedSourceFallbackCandidates(
+                streams = live,
+                settings = settings,
+                triedKeys = emptySet(),
+                failedAddonId = null,
+                failedInfoHash = null,
+                isEpisode = isEpisode,
+            )
+        } else {
+            SmartStreamRanking.rankForAutoPlay(
+                streams = live,
+                settings = smartSettings,
+                device = currentSmartDeviceProfile(),
+                debridEnabled = debridEnabled,
+                isEpisode = isEpisode,
+            ).ranked.map { it.stream }
+        }
+        // Low-quality leftovers are used only when the whole search found nothing better.
+        return if (ranked.isEmpty() && slot.searchDone) live else ranked
+    }
+
+    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
     private fun directUrl(stream: StreamItem): String? {
         val url = stream.playableDirectUrl ?: stream.url?.trim()?.takeIf { it.isNotEmpty() }
@@ -170,7 +259,7 @@ internal object DetailsStreamPrewarmer {
         videoId: String,
         season: Int?,
         episode: Int?,
-        onFirstDirect: (StreamItem) -> Unit,
+        onStreams: (List<StreamItem>) -> Unit,
     ) {
         AddonRepository.initialize()
         var installedAddons = AddonRepository.uiState.value.addons.enabledAddons()
@@ -219,45 +308,7 @@ internal object DetailsStreamPrewarmer {
                 is StreamLoadCompletion.Addon -> completion.group.streams
                 is StreamLoadCompletion.PluginScraper -> completion.streams
             }
-            val first = streams.firstOrNull { directUrl(it) != null } ?: return@collect
-            onFirstDirect(first)
-        }
-    }
-
-    private suspend fun warm(url: String, headers: Map<String, String>): String? {
-        return withTimeoutOrNull(4_000L) {
-            runCatching {
-                var current = url
-                repeat(6) {
-                    val response = client.get(current) {
-                        timeout {
-                            requestTimeoutMillis = 3_000L
-                            connectTimeoutMillis = 1_500L
-                            socketTimeoutMillis = 3_000L
-                        }
-                        // Follow the redirect chain ourselves. The shared client keeps
-                        // followRedirects off, and the final CDN URL is what mpv should open.
-                        header("Range", "bytes=0-$WARM_BYTES")
-                        headers.forEach { (key, value) ->
-                            if (!key.equals("Range", ignoreCase = true)) header(key, value)
-                        }
-                    }
-                    val status = response.status.value
-                    val location = response.headers["Location"]
-                    if (status in 300..399 && !location.isNullOrBlank()) {
-                        current = resolveRedirect(current, location)
-                        return@repeat
-                    }
-                    if (status == 200 || status == 206 || status in 300..399) {
-                        if (!looksLikeHls(current, response.headers["Content-Type"])) {
-                            readPrefix(response.bodyAsChannel(), WARM_BYTES)
-                        }
-                        return@runCatching current
-                    }
-                    return@runCatching current
-                }
-                current
-            }.getOrNull()
+            onStreams(streams)
         }
     }
 
@@ -266,9 +317,9 @@ internal object DetailsStreamPrewarmer {
         withTimeoutOrNull(6_000L) {
             runCatching {
                 val master = fetchPlaylist(url, headers) ?: return@runCatching
-                val variant = firstPlaylistUri(master, preferVariant = true)?.let { resolveRedirect(url, it) } ?: url
+                val variant = firstPlaylistUri(master, preferVariant = true)?.let { StreamLinkProbe.resolveRedirect(url, it) } ?: url
                 val mediaPlaylist = if (variant != url) fetchPlaylist(variant, headers) ?: master else master
-                val segment = firstPlaylistUri(mediaPlaylist, preferVariant = false)?.let { resolveRedirect(variant, it) }
+                val segment = firstPlaylistUri(mediaPlaylist, preferVariant = false)?.let { StreamLinkProbe.resolveRedirect(variant, it) }
                     ?: return@runCatching
                 warmBytes(segment, headers)
             }
@@ -289,7 +340,7 @@ internal object DetailsStreamPrewarmer {
         val status = response.status.value
         val location = response.headers["Location"]
         if (status in 300..399 && !location.isNullOrBlank()) {
-            return fetchPlaylist(resolveRedirect(url, location), headers)
+            return fetchPlaylist(StreamLinkProbe.resolveRedirect(url, location), headers)
         }
         if (status != 200 && status != 206) return null
         val text = response.bodyAsText()
@@ -350,10 +401,5 @@ internal object DetailsStreamPrewarmer {
             if (bestUri != null) return bestUri
         }
         return lines.firstOrNull { !it.startsWith("#") }
-    }
-
-    private fun resolveRedirect(current: String, location: String): String {
-        if (location.startsWith("http://", true) || location.startsWith("https://", true)) return location
-        return URLBuilder(current).takeFrom(location).buildString()
     }
 }

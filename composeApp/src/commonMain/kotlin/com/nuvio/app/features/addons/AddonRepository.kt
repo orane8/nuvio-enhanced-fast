@@ -57,6 +57,7 @@ private data class AddonPushItem(
 )
 
 private const val ADDON_PUSH_DEBOUNCE_MS = 500L
+private val MANIFEST_RETRY_DELAYS_MS = listOf(3_000L, 10_000L, 30_000L, 60_000L)
 
 internal fun shouldPushAddonsToServer(authState: AuthState): Boolean =
     authState is AuthState.Authenticated && !authState.isAnonymous
@@ -72,6 +73,7 @@ object AddonRepository {
     private var pulledFromServer = false
     private var currentProfileId: Int = 1
     private val activeRefreshJobs = AddonRefreshJobs()
+    private val manifestRetries = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val pushJobsByProfile = mutableMapOf<Int, Job>()
 
     fun initialize() {
@@ -343,6 +345,7 @@ object AddonRepository {
             InAppLogger.warn("Addons/Repository", "removeAddon blocked because active profile uses primary addons")
             return
         }
+        AddonStorage.saveManifestPayload(manifestUrl, null)
         log.i { "removeAddon() — $manifestUrl" }
         var changed = false
         _uiState.update { current ->
@@ -436,6 +439,7 @@ object AddonRepository {
             val context = currentCoroutineContext()
             val job = context.job
             markRefreshing(manifestUrl, job)
+            restoreSavedManifest(manifestUrl, job)
             val result = runCatching {
                 val payload = fetchAddonResponseText(
                     url = manifestUrl,
@@ -444,7 +448,7 @@ object AddonRepository {
                 AddonManifestParser.parse(
                     manifestUrl = manifestUrl,
                     payload = payload,
-                )
+                ).also { AddonStorage.saveManifestPayload(manifestUrl, payload) }
             }
 
             context.ensureActive()
@@ -476,8 +480,37 @@ object AddonRepository {
                     },
                 )
             }
+            if (result.isSuccess) manifestRetries.update { it - manifestUrl } else retryMissingManifest(manifestUrl)
         }
         activeRefreshJobs.start(manifestUrl, refreshJob)
+    }
+
+    /** Uses the last manifest that loaded, so an add-on whose server is slow or down still counts as installed. */
+    private fun restoreSavedManifest(manifestUrl: String, job: Job) {
+        if (_uiState.value.addons.none { it.manifestUrl == manifestUrl && it.manifest == null }) return
+        val payload = AddonStorage.loadManifestPayload(manifestUrl) ?: return
+        val manifest = runCatching { AddonManifestParser.parse(manifestUrl = manifestUrl, payload = payload) }.getOrNull() ?: return
+        _uiState.update { current ->
+            if (!activeRefreshJobs.isCurrent(manifestUrl, job)) return@update current
+            current.copy(
+                addons = current.addons.map { addon ->
+                    if (addon.manifestUrl == manifestUrl && addon.manifest == null) addon.copy(manifest = manifest) else addon
+                },
+            )
+        }
+    }
+
+    /** Without a manifest an add-on is unusable, so one failed request must not disable it until the next launch. */
+    private fun retryMissingManifest(manifestUrl: String) {
+        fun isMissing() = _uiState.value.addons.any { it.manifestUrl == manifestUrl && it.enabled && it.manifest == null }
+        val attempt = manifestRetries.value[manifestUrl] ?: 0
+        val waitMs = MANIFEST_RETRY_DELAYS_MS.getOrNull(attempt) ?: return
+        if (!isMissing()) return
+        manifestRetries.update { it + (manifestUrl to attempt + 1) }
+        scope.launch {
+            delay(waitMs)
+            if (isMissing()) refreshAddon(manifestUrl)
+        }
     }
 
     private fun pushToServer() {

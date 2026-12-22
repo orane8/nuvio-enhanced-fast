@@ -28,6 +28,7 @@ import platform.Foundation.NSUserDefaults
 actual object AddonStorage {
     private const val addonUrlsKey = "installed_manifest_urls"
     private const val addonEnabledStatesKey = "installed_manifest_enabled_states"
+    private const val addonManifestPayloadKey = "installed_manifest_payload"
 
     actual fun loadInstalledAddonUrls(profileId: Int): List<String> =
         NSUserDefaults.standardUserDefaults
@@ -61,6 +62,21 @@ actual object AddonStorage {
             payload,
             forKey = "${addonEnabledStatesKey}_$profileId",
         )
+    }
+
+    actual fun loadManifestPayload(manifestUrl: String): String? =
+        NSUserDefaults.standardUserDefaults
+            .stringForKey("${addonManifestPayloadKey}_${manifestUrl.hashCode()}")
+            ?.takeIf { it.substringBefore("\n") == manifestUrl }
+            ?.substringAfter("\n")
+
+    actual fun saveManifestPayload(manifestUrl: String, payload: String?) {
+        val key = "${addonManifestPayloadKey}_${manifestUrl.hashCode()}"
+        if (payload == null) {
+            NSUserDefaults.standardUserDefaults.removeObjectForKey(key)
+        } else {
+            NSUserDefaults.standardUserDefaults.setObject("$manifestUrl\n$payload", forKey = key)
+        }
     }
 }
 

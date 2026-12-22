@@ -856,7 +856,7 @@ fun MetaDetailsScreen(
                 }
                 val primaryVideoId = seriesStreamVideoId ?: seriesAction?.videoId ?: meta.id
                 val prewarmReady by DetailsStreamPrewarmer.ready.collectAsStateWithLifecycle()
-                val streamPrewarmReady = prewarmReady?.videoId == primaryVideoId &&
+                val streamPrewarmReady = primaryVideoId in prewarmReady &&
                     DetailsStreamPrewarmer.readyFor(primaryVideoId) != null
                 val trailerBlockingPrewarm = heroTrailerPlaybackSource != null && !heroTrailerFinished
                 val prewarmOnWifi by com.nuvio.app.features.downloads.DownloadNetworkGuard.transportState.collectAsStateWithLifecycle()
@@ -872,7 +872,7 @@ fun MetaDetailsScreen(
                     prewarmAddons.addons.size,
                 ) {
                     if (isLeavingDetails) {
-                        DetailsStreamPrewarmer.cancel()
+                        DetailsStreamPrewarmer.cancel(primaryVideoId)
                         return@LaunchedEffect
                     }
                     DetailsStreamPrewarmer.start(
@@ -883,8 +883,8 @@ fun MetaDetailsScreen(
                         trailerPlaying = false,
                     )
                 }
-                DisposableEffect(meta.id) {
-                    onDispose { DetailsStreamPrewarmer.cancel() }
+                DisposableEffect(primaryVideoId) {
+                    onDispose { DetailsStreamPrewarmer.cancel(primaryVideoId) }
                 }
                 val shufflePoolEmpty = shuffleSettings.enabled && seriesAction == null
                 val isPrimaryPlayEnabled = shufflePoolEmpty || playbackAvailability.canPlay(

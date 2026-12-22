@@ -40,6 +40,7 @@ actual object AddonStorage {
     private const val preferencesName = "nuvio_addons"
     private const val addonUrlsKey = "installed_manifest_urls"
     private const val addonEnabledStatesKey = "installed_manifest_enabled_states"
+    private const val addonManifestPayloadKey = "installed_manifest_payload"
 
     private var preferences: SharedPreferences? = null
 
@@ -78,6 +79,19 @@ actual object AddonStorage {
         preferences
             ?.edit()
             ?.putString("${addonEnabledStatesKey}_$profileId", payload)
+            ?.apply()
+    }
+
+    actual fun loadManifestPayload(manifestUrl: String): String? =
+        preferences
+            ?.getString("${addonManifestPayloadKey}_${manifestUrl.hashCode()}", null)
+            ?.takeIf { it.substringBefore("\n") == manifestUrl }
+            ?.substringAfter("\n")
+
+    actual fun saveManifestPayload(manifestUrl: String, payload: String?) {
+        preferences
+            ?.edit()
+            ?.putString("${addonManifestPayloadKey}_${manifestUrl.hashCode()}", payload?.let { "$manifestUrl\n$it" })
             ?.apply()
     }
 }
