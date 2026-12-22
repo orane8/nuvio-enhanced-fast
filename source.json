@@ -17,6 +17,14 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.9.19",
+          "date": "2026-12-21T20:52:34-05:00",
+          "localizedDescription": "Final polish build (183): Details-page stream pre-warmer with Ready pill, instant auto-play handoff, Resume/Next-Up episode pre-fetch, Next-Episode preload on by default, plain-English error card, aligned Cast button, and Netflix-style episode cards.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.19/Onyx-1.1.0-beta.9.19-build183.ipa",
+          "size": 144098630,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.0-beta.9.18",
           "buildVersion": "182",
           "date": "2026-12-21T22:58:56Z",
@@ -152,10 +160,11 @@
           "minOSVersion": "16.0"
         }
       ],
-      "version": "1.1.0-beta.9.15",
-      "versionDate": "2026-12-21T19:47:04Z",
-      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.15/onyx-1.1.0-beta.9.15-release.ipa",
-      "size": 107755163
+      "version": "1.1.0-beta.9.19",
+      "versionDate": "2026-12-21T20:52:34-05:00",
+      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.19/Onyx-1.1.0-beta.9.19-build183.ipa",
+      "size": 144098630,
+      "versionDescription": "Final polish build (183): Details-page stream pre-warmer with Ready pill, instant auto-play handoff, Resume/Next-Up episode pre-fetch, Next-Episode preload on by default, plain-English error card, aligned Cast button, and Netflix-style episode cards."
     }
   ],
   "news": []
