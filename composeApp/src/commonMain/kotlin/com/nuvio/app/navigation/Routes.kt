@@ -162,7 +162,12 @@ data class FolderDetailRoute(
 data class StreamRoute(
     val launchId: Long,
     override val title: String = "",
-) : AppRoute
+) : AppRoute {
+    // Auto-play loading is the clean player surface. Hide the native back button
+    // so it does not stack on top of the loading screen's own back button.
+    override val hidesNavigationBar: Boolean
+        get() = true
+}
 
 @Serializable
 data class CatalogRoute(
