@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioBackButton
+import com.nuvio.app.features.player.DelayedStartupSpinner
 import com.nuvio.app.features.streams.StreamLaunch
 import com.nuvio.app.features.streams.StreamsUiState
 import nuvio.composeapp.generated.resources.Res
@@ -25,8 +26,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Startup surface while an automatic play is still finding its source.
- * Matches the clean black player: no spinner, no "Finding the best source…" text,
- * and a single back button at the top right.
+ * Matches the clean black player: no "Finding the best source…" text, a single
+ * back button at the top right, and a small spinner only when the wait is long.
  */
 @Composable
 internal fun StreamLoadingScreen(
@@ -49,6 +50,7 @@ internal fun StreamLoadingScreen(
             .background(Color.Black)
             .clickable(interactionSource = null, indication = null) {},
     ) {
+        DelayedStartupSpinner(Modifier.align(Alignment.Center))
         NuvioBackButton(
             onClick = onBack,
             modifier = Modifier

@@ -48,7 +48,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -93,18 +95,23 @@ internal val ContinueWatchingNewSeasonBadgeColor = Color(0xFFB45309)
 internal val ContinueWatchingPremiereBadgeColor = Color(0xFF7C3AED)
 private const val ContinueWatchingLandscapeCardScale = 1.2f
 
-/** Continue Watching portrait cards are about 14% shorter than the old 2:3 poster plus footer. */
-private const val ContinueWatchingPortraitCardHeightScale = 0.86f
-private val ContinueWatchingPortraitFooterHeight = 40.dp
+// Measured from Netflix's iPhone Continue Watching row: 110 x 154 pt artwork over a 44 pt
+// action strip, 8 pt apart, so a little over three cards fit across the screen.
+private const val ContinueWatchingPortraitWidthScale = 0.87f
+private const val ContinueWatchingPortraitPosterRatio = 1.4f
+private val ContinueWatchingPortraitFooterHeight = 44.dp
+private val ContinueWatchingPortraitItemGap = 8.dp
+private val ContinueWatchingPortraitCornerRadius = 4.dp
+private val ContinueWatchingPortraitStripColor = Color(0xFF1A1A1A)
 
-private fun continueWatchingPortraitPosterHeight(widthDp: Int): Dp {
-    val posterHeight = (widthDp * 3f / 2f).dp
-    val fullCardHeight = posterHeight + ContinueWatchingPortraitFooterHeight
-    return fullCardHeight * ContinueWatchingPortraitCardHeightScale - ContinueWatchingPortraitFooterHeight
-}
+private fun continueWatchingPortraitCardWidth(basePosterWidthDp: Int): Dp =
+    (basePosterWidthDp * ContinueWatchingPortraitWidthScale).dp
 
-private fun continueWatchingPortraitCardHeight(widthDp: Int): Dp =
-    continueWatchingPortraitPosterHeight(widthDp) + ContinueWatchingPortraitFooterHeight
+private fun continueWatchingPortraitPosterHeight(basePosterWidthDp: Int): Dp =
+    continueWatchingPortraitCardWidth(basePosterWidthDp) * ContinueWatchingPortraitPosterRatio
+
+private fun continueWatchingPortraitCardHeight(basePosterWidthDp: Int): Dp =
+    continueWatchingPortraitPosterHeight(basePosterWidthDp) + ContinueWatchingPortraitFooterHeight
 
 internal val HomeContinueWatchingSectionBottomPadding = 12.dp
 
@@ -383,7 +390,7 @@ private fun HomeContinueWatchingSectionContent(
             modifier = modifier,
             headerHorizontalPadding = sectionPadding,
             rowContentPadding = PaddingValues(horizontal = sectionPadding),
-            itemSpacing = layout.itemGap,
+            itemSpacing = if (style == ContinueWatchingSectionStyle.Card) ContinueWatchingPortraitItemGap else layout.itemGap,
             key = { entry -> entry.key },
             animatePlacement = true,
             state = listState,
@@ -711,13 +718,10 @@ private fun ContinueWatchingCard(
     onLongClick: (() -> Unit)?,
     onInfo: (() -> Unit)? = null,
 ) {
-    // Netflix iOS Continue Watching: vertical 2:3 poster, centered frosted Play circle,
-    // red progress bar flush with the poster bottom, and a dark action strip with
-    // episode / time-left info plus Info and More actions.
     val posterCardStyle = rememberPosterCardStyleUiState()
-    val cardWidth = posterCardStyle.widthDp.dp
+    val cardWidth = continueWatchingPortraitCardWidth(posterCardStyle.widthDp)
     val posterHeight = continueWatchingPortraitPosterHeight(posterCardStyle.widthDp)
-    val cardShape = RoundedCornerShape(10.dp)
+    val cardShape = RoundedCornerShape(ContinueWatchingPortraitCornerRadius)
     val imageUrl = item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
     val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
         blurUnwatchedEpisodes = blurNextUp,
@@ -737,16 +741,14 @@ private fun ContinueWatchingCard(
     } else {
         null
     }
-    val statusText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
-    val stripLabel = episodeCode ?: item.title
+    val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
 
     Column(
         modifier = Modifier
             .width(cardWidth)
             .onyxPressScale(enabled = onClick != null || onLongClick != null)
             .clip(cardShape)
-            .background(Color(0xFF161618))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape),
+            .background(ContinueWatchingPortraitStripColor),
     ) {
         Box(
             modifier = Modifier
@@ -757,7 +759,7 @@ private fun ContinueWatchingCard(
                     onClick = onClick,
                     onLongClick = onLongClick,
                     zoomImageUrl = imageUrl,
-                    zoomCornerRadius = 10.dp,
+                    zoomCornerRadius = ContinueWatchingPortraitCornerRadius,
                 ),
         ) {
             if (imageUrl != null) {
@@ -776,21 +778,65 @@ private fun ContinueWatchingCard(
                 )
             }
             if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
-            // Centered translucent play circle with a crisp white ring.
+            if (episodeCode != null || badgeText != null) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+                            ),
+                        )
+                        .padding(start = 6.dp, end = 6.dp, top = 24.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    if (badgeText != null) {
+                        Text(
+                            text = badgeText,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color(0xFFE50914))
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (episodeCode != null) {
+                        Text(
+                            text = episodeCode,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(46.dp)
+                    .size(52.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.42f))
-                    .border(2.dp, Color.White.copy(alpha = 0.92f), CircleShape),
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .border(1.5.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(32.dp),
                 )
             }
             if (item.progressFraction > 0f) {
@@ -798,8 +844,8 @@ private fun ContinueWatchingCard(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .height(3.5.dp)
-                        .background(Color(0xFF3A3A3C)),
+                        .height(3.dp)
+                        .background(Color(0xFF4D4D4D)),
                 ) {
                     Box(
                         modifier = Modifier
@@ -813,109 +859,58 @@ private fun ContinueWatchingCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
-                .background(Color(0xFF161618))
-                .padding(start = 8.dp, end = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(ContinueWatchingPortraitFooterHeight),
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (onClick != null) {
-                            Modifier.clickable(onClick = onClick)
-                        } else {
-                            Modifier
-                        },
-                    ),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = stripLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = Color(0xFFB3B3B3),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (onInfo != null || onLongClick != null) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onInfo ?: onLongClick ?: {}),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = item.title,
-                        tint = Color(0xFFD6D6D6),
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-                if (onLongClick != null) Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onLongClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = null,
-                        tint = Color(0xFFD6D6D6),
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-            }
+            ContinueWatchingStripAction(
+                icon = Icons.Outlined.Info,
+                contentDescription = stringResource(Res.string.cw_action_go_to_details),
+                onClick = onInfo ?: onLongClick,
+                modifier = Modifier.weight(1f),
+            )
+            ContinueWatchingStripAction(
+                icon = Icons.Rounded.MoreVert,
+                contentDescription = stringResource(Res.string.details_actions_menu_label),
+                onClick = onLongClick,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
+/** Each action fills half of the strip, so the tap area is far larger than the icon. */
+@Composable
+private fun ContinueWatchingStripAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/** Only release news earns a badge. In-progress cards rely on the progress line, as on Netflix. */
 @Composable
 private fun continueWatchingCardBadgeText(
     item: ContinueWatchingItem,
     airDateText: String?,
-): String {
-    if (item.progressFraction > 0f) {
-        if (item.durationMs <= 0L) {
-            return stringResource(
-                Res.string.home_continue_watching_watched,
-                "${continueWatchingProgressPercent(item.progressFraction)}%",
-            )
-        }
-        val effectivePositionMs = when {
-            item.resumePositionMs > 0L -> item.resumePositionMs
-            else -> (item.durationMs * item.progressFraction.coerceIn(0f, 1f)).toLong()
-        }
-        val remainingMinutes = ((item.durationMs - effectivePositionMs).coerceAtLeast(0L) / 60_000L)
-            .coerceAtLeast(1L)
-        val hours = remainingMinutes / 60L
-        val minutes = remainingMinutes % 60L
-        return if (hours > 0L) {
-            stringResource(Res.string.home_continue_watching_hours_minutes_left, hours, minutes)
-        } else {
-            stringResource(Res.string.home_continue_watching_minutes_left, remainingMinutes)
-        }
-    }
-
-    return when {
-        item.isPremiere -> airDateText ?: stringResource(Res.string.cw_premiere)
-        item.isReleaseAlert && item.isNewSeasonRelease -> stringResource(Res.string.cw_new_season)
-        item.isReleaseAlert -> stringResource(Res.string.cw_new_episode)
-        airDateText != null -> airDateText
-        else -> stringResource(Res.string.home_continue_watching_up_next)
-    }
+): String? = when {
+    item.progressFraction > 0f -> null
+    item.isPremiere -> airDateText ?: stringResource(Res.string.cw_premiere)
+    item.isReleaseAlert && item.isNewSeasonRelease -> stringResource(Res.string.cw_new_season)
+    item.isReleaseAlert -> stringResource(Res.string.cw_new_episode)
+    else -> airDateText
 }
 
 @OptIn(ExperimentalFoundationApi::class)

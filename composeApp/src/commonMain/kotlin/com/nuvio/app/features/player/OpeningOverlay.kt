@@ -24,7 +24,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Startup surface shown until the first video frame. The player stays a clean black
  * screen with the back button available. Artwork, logos, and startup status text are
- * intentionally omitted so Play lands directly on the player.
+ * intentionally omitted so Play lands directly on the player. A slow start adds a small spinner.
  */
 @Composable
 internal fun OpeningOverlay(
@@ -47,6 +47,7 @@ internal fun OpeningOverlay(
             .fillMaxSize()
             .background(Color.Black),
     ) {
+        DelayedStartupSpinner(Modifier.align(Alignment.Center))
         NuvioBackButton(
             onClick = onBack,
             modifier = Modifier

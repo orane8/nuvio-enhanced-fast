@@ -25,7 +25,7 @@ object PlaybackMemoryGuard {
         scope.launch {
             runCatching { getString(Res.string.playback_low_memory_high_resolution) }
                 .getOrNull()
-                ?.let { NuvioToastController.show(it, durationMillis = 4000L) }
+                ?.let { NuvioToastController.show(it, durationMillis = 4000L, placement = NuvioToastPlacement.PlayerBottom) }
         }
     }
 
@@ -34,7 +34,7 @@ object PlaybackMemoryGuard {
         scope.launch {
             runCatching { getString(Res.string.playback_low_memory_high_resolution_critical) }
                 .getOrNull()
-                ?.let { NuvioToastController.show(it, durationMillis = 6000L) }
+                ?.let { NuvioToastController.show(it, durationMillis = 6000L, placement = NuvioToastPlacement.PlayerBottom) }
         }
     }
 }

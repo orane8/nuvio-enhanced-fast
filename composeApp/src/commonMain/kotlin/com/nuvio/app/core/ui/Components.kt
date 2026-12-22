@@ -546,9 +546,11 @@ fun NuvioStatusModal(
 @Composable
 fun NuvioToastHost(
     modifier: Modifier = Modifier,
+    placement: NuvioToastPlacement = NuvioToastPlacement.Top,
 ) {
     val tokens = MaterialTheme.nuvio
-    val toast by NuvioToastController.currentToast.collectAsState()
+    val currentToast by NuvioToastController.currentToast.collectAsState()
+    val toast = currentToast?.takeIf { it.placement == placement }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val visibilityState = remember { MutableTransitionState(false) }
     var renderedToast by remember { mutableStateOf<NuvioToastMessage?>(null) }
@@ -578,10 +580,22 @@ fun NuvioToastHost(
     AnimatedVisibility(
         visibleState = visibilityState,
         modifier = modifier,
-        enter = fadeIn() + slideInVertically { -it },
-        exit = fadeOut() + slideOutVertically { -it },
+        enter = fadeIn() + slideInVertically { if (placement == NuvioToastPlacement.Top) -it else it },
+        exit = fadeOut() + slideOutVertically { if (placement == NuvioToastPlacement.Top) -it else it },
     ) {
         val currentToast = renderedToast ?: return@AnimatedVisibility
+        if (placement == NuvioToastPlacement.PlayerBottom) {
+            Text(
+                text = currentToast.message,
+                modifier = Modifier
+                    .padding(horizontal = tokens.spacing.screenHorizontal, vertical = 6.dp)
+                    .background(Color(0xEB1E1E20), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 13.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                color = Color.White,
+            )
+            return@AnimatedVisibility
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -606,10 +620,18 @@ fun NuvioToastHost(
     }
 }
 
+enum class NuvioToastPlacement {
+    Top,
+
+    /** Small pill at the bottom edge, clear of the picture and the content-rating labels. */
+    PlayerBottom,
+}
+
 data class NuvioToastMessage(
     val id: Long,
     val message: String,
     val durationMillis: Long,
+    val placement: NuvioToastPlacement = NuvioToastPlacement.Top,
 )
 
 object NuvioToastController {
@@ -620,12 +642,14 @@ object NuvioToastController {
     fun show(
         message: String,
         durationMillis: Long = 2500L,
+        placement: NuvioToastPlacement = NuvioToastPlacement.Top,
     ) {
         nextToastId += 1L
         _currentToast.value = NuvioToastMessage(
             id = nextToastId,
             message = message,
             durationMillis = durationMillis,
+            placement = placement,
         )
     }
 
