@@ -248,6 +248,22 @@ fun MetaDetailsScreen(
         if (active && shuffleWasInactive) shuffleVisit += 1
         shuffleWasInactive = !active
     }
+    val earlyPrewarmOnWifi by com.nuvio.app.features.downloads.DownloadNetworkGuard.transportState.collectAsStateWithLifecycle()
+    val earlyPrewarmAddons by com.nuvio.app.features.addons.AddonRepository.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(type, id, initialSeasonNumber, initialEpisodeNumber, earlyPrewarmOnWifi, earlyPrewarmAddons.addons.size) {
+        val earlyVideoId = if (type == "series" && initialSeasonNumber != null && initialEpisodeNumber != null) {
+            "$id:$initialSeasonNumber:$initialEpisodeNumber"
+        } else {
+            id
+        }
+        DetailsStreamPrewarmer.start(
+            type = type,
+            videoId = earlyVideoId,
+            season = initialSeasonNumber,
+            episode = initialEpisodeNumber,
+            trailerPlaying = false,
+        )
+    }
     val uiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
     val displayedMeta = uiState.meta?.takeIf { it.type == type && it.id == id }
         ?: MetaDetailsRepository.peek(type, id)
@@ -843,26 +859,28 @@ fun MetaDetailsScreen(
                 val streamPrewarmReady = prewarmReady?.videoId == primaryVideoId &&
                     DetailsStreamPrewarmer.readyFor(primaryVideoId) != null
                 val trailerBlockingPrewarm = heroTrailerPlaybackSource != null && !heroTrailerFinished
+                val prewarmOnWifi by com.nuvio.app.features.downloads.DownloadNetworkGuard.transportState.collectAsStateWithLifecycle()
+                val prewarmAddons by com.nuvio.app.features.addons.AddonRepository.uiState.collectAsStateWithLifecycle()
                 LaunchedEffect(
                     meta.id,
                     meta.type,
                     primaryVideoId,
                     seriesAction?.seasonNumber,
                     seriesAction?.episodeNumber,
-                    trailerBlockingPrewarm,
                     isLeavingDetails,
+                    prewarmOnWifi,
+                    prewarmAddons.addons.size,
                 ) {
                     if (isLeavingDetails) {
                         DetailsStreamPrewarmer.cancel()
                         return@LaunchedEffect
                     }
-                    kotlinx.coroutines.delay(250L)
                     DetailsStreamPrewarmer.start(
                         type = meta.type,
                         videoId = primaryVideoId,
                         season = seriesAction?.seasonNumber,
                         episode = seriesAction?.episodeNumber,
-                        trailerPlaying = trailerBlockingPrewarm,
+                        trailerPlaying = false,
                     )
                 }
                 DisposableEffect(meta.id) {
@@ -1013,6 +1031,14 @@ fun MetaDetailsScreen(
                             meta = meta,
                             season = targetSeason,
                         )
+                    }
+                } else {
+                    null
+                }
+                val onEpisodeDownloadClick: ((MetaVideo) -> Unit)? = if (showDownloadButton) {
+                    { video ->
+                        stopHeroTrailerForNavigation()
+                        BatchDownloadCoordinator.openEpisodePlan(meta, video)
                     }
                 } else {
                     null
@@ -1533,6 +1559,7 @@ fun MetaDetailsScreen(
                                             selectedEpisodeZoomAnchor = PosterZoomAnchorHolder.consume()
                                             selectedEpisodeForActions = video
                                         },
+                                        onEpisodeDownload = onEpisodeDownloadClick,
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
                                         onOpenMeta = onOpenMeta,
                                         onOpenMoreLikeThis = onOpenMoreLikeThis,
@@ -2378,6 +2405,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     rewatchedEpisodes: Set<Pair<Int, Int>> = emptySet(),
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
+    onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onOpenMoreLikeThis: ((MetaDetails) -> Unit)?,
@@ -2477,6 +2505,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     rewatchedEpisodes = rewatchedEpisodes,
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
+                    onEpisodeDownload = onEpisodeDownload,
                     onSeasonLongPress = onSeasonLongPress,
                     onOpenMeta = onOpenMeta,
                     onOpenMoreLikeThis = onOpenMoreLikeThis,
@@ -2510,6 +2539,7 @@ private fun LazyListScope.configuredMetaSectionItems(
             blurUnwatchedEpisodes = blurUnwatchedEpisodes,
             onEpisodeClick = onEpisodeClick,
             onEpisodeLongPress = onEpisodeLongPress,
+            onEpisodeDownload = onEpisodeDownload,
             onSeasonLongPress = onSeasonLongPress,
             episodeDownloadFor = episodeDownloadFor,
         )
@@ -2658,6 +2688,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                                 rewatchedEpisodes = rewatchedEpisodes,
                                 onEpisodeClick = onEpisodeClick,
                                 onEpisodeLongPress = onEpisodeLongPress,
+                                onEpisodeDownload = onEpisodeDownload,
                                 onSeasonLongPress = onSeasonLongPress,
                                 onOpenMeta = onOpenMeta,
                                 onOpenMoreLikeThis = onOpenMoreLikeThis,
@@ -2831,6 +2862,7 @@ private fun ConfiguredMetaSections(
     rewatchedEpisodes: Set<Pair<Int, Int>> = emptySet(),
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
+    onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onOpenMoreLikeThis: ((MetaDetails) -> Unit)?,
@@ -2957,6 +2989,7 @@ private fun ConfiguredMetaSections(
                         rewatchedEpisodes = rewatchedEpisodes,
                         onEpisodeClick = onEpisodeClick,
                         onEpisodeLongPress = onEpisodeLongPress,
+                        onEpisodeDownload = onEpisodeDownload,
                         onSeasonLongPress = onSeasonLongPress,
                         selectedSeason = selectedSeason,
                         onSeasonSelected = onSeasonSelected,

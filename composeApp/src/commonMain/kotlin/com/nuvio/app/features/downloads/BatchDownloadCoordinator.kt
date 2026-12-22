@@ -233,6 +233,19 @@ object BatchDownloadCoordinator {
         )
     }
 
+    /** Opens the same source picker used by Download, limited to one episode. */
+    fun openEpisodePlan(meta: MetaDetails, episode: MetaVideo) {
+        val season = episode.season ?: 1
+        openPlan(meta, season)
+        val plan = _activePlan.value ?: return
+        if (plan.isSingleTitle) return
+        _activePlan.value = plan.copy(
+            selectedEpisodeKeys = setOf(batchEpisodeKey(season, episode.episode)),
+            visibleSeason = season,
+        )
+        continueToSourceSelection()
+    }
+
     fun showSeason(season: Int) {
         _activePlan.update { it?.copy(visibleSeason = season) }
     }

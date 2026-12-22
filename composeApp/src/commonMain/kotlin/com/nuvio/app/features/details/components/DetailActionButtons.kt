@@ -871,13 +871,28 @@ private fun PlayButton(
                 )
                 if (playReady) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "• Ready",
-                        color = Color(0xFF3DDC97),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF10B981).copy(alpha = 0.16f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF059669)),
+                        )
+                        Text(
+                            text = "Ready",
+                            color = Color(0xFF047857),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

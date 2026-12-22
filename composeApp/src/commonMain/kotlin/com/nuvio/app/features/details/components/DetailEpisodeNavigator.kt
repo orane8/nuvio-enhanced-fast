@@ -593,6 +593,7 @@ internal fun LazyListScope.detailEpisodeListItems(
     blurUnwatchedEpisodes: Boolean,
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
+    onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
     onSeasonLongPress: (Int) -> Unit,
     episodeDownloadFor: (MetaVideo) -> DownloadItem?,
 ): Int {
@@ -668,6 +669,7 @@ internal fun LazyListScope.detailEpisodeListItems(
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
+                    onEpisodeDownload = onEpisodeDownload,
                     highlightQuery = query,
                     jumpHighlighted = navigator.highlightedEpisodeKey == episode.navigatorKey(),
                 )

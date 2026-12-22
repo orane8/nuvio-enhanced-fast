@@ -146,6 +146,7 @@ fun DetailSeriesContent(
     rewatchedEpisodes: Set<Pair<Int, Int>> = emptySet(),
     onEpisodeClick: ((MetaVideo) -> Unit)? = null,
     onEpisodeLongPress: ((MetaVideo) -> Unit)? = null,
+    onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
     onSeasonLongPress: ((Int) -> Unit)? = null,
     selectedSeason: Int?,
     onSeasonSelected: (Int) -> Unit,
@@ -379,6 +380,7 @@ fun DetailSeriesContent(
                                     sizing = sizing,
                                     onClick = { onEpisodeClick?.invoke(episode) },
                                     onLongPress = { onEpisodeLongPress?.invoke(episode) },
+                                    onDownload = onEpisodeDownload?.let { download -> { download(episode) } },
                                 )
                             }
                             if (!episodesExpanded && seasonEpisodes.size > VerticalEpisodesInitialVisibleCount) {
@@ -454,6 +456,7 @@ internal fun DetailSeriesListEpisode(
     rewatchedEpisodes: Set<Pair<Int, Int>> = emptySet(),
     onEpisodeClick: ((MetaVideo) -> Unit)?,
     onEpisodeLongPress: ((MetaVideo) -> Unit)?,
+    onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
     modifier: Modifier = Modifier,
     highlightQuery: String? = null,
     jumpHighlighted: Boolean = false,
@@ -492,6 +495,7 @@ internal fun DetailSeriesListEpisode(
             highlightQuery = highlightQuery,
             onClick = { onEpisodeClick?.invoke(episode) },
             onLongPress = { onEpisodeLongPress?.invoke(episode) },
+            onDownload = onEpisodeDownload?.let { download -> { download(episode) } },
         )
     }
 }
@@ -1364,6 +1368,46 @@ internal fun rememberEpisodeDownloadLookup(metaId: String): (MetaVideo) -> Downl
 }
 
 @Composable
+private fun EpisodeDownloadAction(
+    downloadItem: DownloadItem?,
+    onDownload: (() -> Unit)?,
+) {
+    val status = downloadItem?.status
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clickable(enabled = onDownload != null) { onDownload?.invoke() },
+        contentAlignment = Alignment.Center,
+    ) {
+        when (status) {
+            DownloadStatus.Completed -> Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Downloaded",
+                tint = Color(0xFF10B981),
+                modifier = Modifier.size(26.dp),
+            )
+            DownloadStatus.Downloading, DownloadStatus.Queued -> DownloadProgressSpinner(
+                progress = downloadItem?.knownProgress,
+                color = Color.White,
+                size = 22.dp,
+            )
+            DownloadStatus.Paused -> Icon(
+                imageVector = Icons.Rounded.Pause,
+                contentDescription = "Download paused",
+                tint = Color.White,
+                modifier = Modifier.size(24.dp),
+            )
+            else -> Icon(
+                imageVector = Icons.Rounded.Download,
+                contentDescription = "Download",
+                tint = Color.White,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+    }
+}
+
+@Composable
 internal fun EpisodeDownloadBadge(
     downloadItem: DownloadItem,
     modifier: Modifier = Modifier,
@@ -1555,6 +1599,7 @@ private fun EpisodeListCard(
     highlightQuery: String? = null,
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
+    onDownload: (() -> Unit)? = null,
 ) {
     val matchStyle = episodeMatchStyle()
     // Localized title from upstream, with the fork's search-match highlighting on top.
@@ -1673,14 +1718,12 @@ private fun EpisodeListCard(
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.Rounded.Download,
-                contentDescription = "Download",
-                tint = Color.White,
-                modifier = Modifier
-                    .size(28.dp)
-                    .clickable { onLongPress?.invoke() },
-            )
+            if (onDownload != null || downloadItem != null) {
+                EpisodeDownloadAction(
+                    downloadItem = downloadItem,
+                    onDownload = onDownload,
+                )
+            }
         }
         if (!video.overview.isNullOrBlank() && overviewText != null) {
             Text(
