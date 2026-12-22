@@ -775,6 +775,7 @@ private fun ContinueWatchingCard(
                         .fillMaxSize()
                         .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
                     contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
+                    alignment = Alignment.BottomCenter,
                 )
             }
             if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
@@ -784,11 +785,15 @@ private fun ContinueWatchingCard(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .background(
+                            // Many posters print their title along the bottom edge, so the fade is
+                            // nearly solid behind the label to keep the two from running together.
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+                                0f to Color.Transparent,
+                                0.5f to Color.Black.copy(alpha = 0.88f),
+                                1f to Color.Black.copy(alpha = 0.96f),
                             ),
                         )
-                        .padding(start = 6.dp, end = 6.dp, top = 24.dp, bottom = 8.dp),
+                        .padding(start = 6.dp, end = 6.dp, top = 20.dp, bottom = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
