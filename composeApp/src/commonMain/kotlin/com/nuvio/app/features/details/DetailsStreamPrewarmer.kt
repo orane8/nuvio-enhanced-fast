@@ -21,6 +21,7 @@ import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLBuilder
 import io.ktor.http.encodedPath
 import io.ktor.http.takeFrom
@@ -64,6 +65,7 @@ internal object DetailsStreamPrewarmer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val client by lazy { createApiHttpClient() }
     private var job: Job? = null
+    private var warmJob: Job? = null
     private var activeVideoId: String? = null
     private val _ready = MutableStateFlow<DetailsPrewarmReady?>(null)
     val ready: StateFlow<DetailsPrewarmReady?> = _ready.asStateFlow()
@@ -83,7 +85,19 @@ internal object DetailsStreamPrewarmer {
     fun cancel() {
         job?.cancel()
         job = null
+        // Keep the redirect/HLS warmup running so Play can still receive the final URL
+        // after Details leaves the screen.
         activeVideoId = null
+    }
+
+    /** Latest resolved URL for a ready title, waiting briefly if redirect warmup is still running. */
+    suspend fun resolvedReady(videoId: String, waitMs: Long = 700L): DetailsPrewarmReady? {
+        val current = readyFor(videoId) ?: return null
+        val warming = warmJob
+        if (warming != null && warming.isActive) {
+            withTimeoutOrNull(waitMs) { warming.join() }
+        }
+        return readyFor(videoId) ?: current
     }
 
     fun start(
@@ -113,6 +127,8 @@ internal object DetailsStreamPrewarmer {
         if (activeVideoId == videoId && job?.isActive == true) return
         if (readyFor(videoId) != null) return
         cancel()
+        warmJob?.cancel()
+        warmJob = null
         activeVideoId = videoId
         _ready.value = null
         job = scope.launch {
@@ -127,15 +143,18 @@ internal object DetailsStreamPrewarmer {
                     resolvedUrl = original,
                     readyAtMs = Clock.System.now().toEpochMilliseconds(),
                 )
-                scope.launch {
-                    val resolved = warm(original, stream.behaviorHints.proxyHeaders?.request.orEmpty()) ?: original
+                warmJob?.cancel()
+                warmJob = scope.launch {
+                    val headers = stream.behaviorHints.proxyHeaders?.request.orEmpty()
+                    val resolved = warm(original, headers) ?: original
                     val current = _ready.value
-                    if (activeVideoId == videoId && current?.videoId == videoId) {
+                    if (current?.videoId == videoId) {
                         _ready.value = current.copy(
                             stream = stream.copy(url = resolved),
                             resolvedUrl = resolved,
                         )
                     }
+                    warmHls(resolved, headers)
                 }
             }
         }
@@ -206,16 +225,18 @@ internal object DetailsStreamPrewarmer {
     }
 
     private suspend fun warm(url: String, headers: Map<String, String>): String? {
-        return withTimeoutOrNull(2_000L) {
+        return withTimeoutOrNull(4_000L) {
             runCatching {
                 var current = url
-                repeat(5) {
+                repeat(6) {
                     val response = client.get(current) {
                         timeout {
-                            requestTimeoutMillis = 2_000L
+                            requestTimeoutMillis = 3_000L
                             connectTimeoutMillis = 1_500L
-                            socketTimeoutMillis = 2_000L
+                            socketTimeoutMillis = 3_000L
                         }
+                        // Follow the redirect chain ourselves. The shared client keeps
+                        // followRedirects off, and the final CDN URL is what mpv should open.
                         header("Range", "bytes=0-$WARM_BYTES")
                         headers.forEach { (key, value) ->
                             if (!key.equals("Range", ignoreCase = true)) header(key, value)
@@ -228,13 +249,8 @@ internal object DetailsStreamPrewarmer {
                         return@repeat
                     }
                     if (status == 200 || status == 206 || status in 300..399) {
-                        val channel = response.bodyAsChannel()
-                        val buffer = ByteArray(16 * 1024)
-                        var read = 0
-                        while (read < WARM_BYTES && !channel.isClosedForRead) {
-                            val n = channel.readAvailable(buffer, 0, minOf(buffer.size, WARM_BYTES - read))
-                            if (n <= 0) break
-                            read += n
+                        if (!looksLikeHls(current, response.headers["Content-Type"])) {
+                            readPrefix(response.bodyAsChannel(), WARM_BYTES)
                         }
                         return@runCatching current
                     }
@@ -243,6 +259,97 @@ internal object DetailsStreamPrewarmer {
                 current
             }.getOrNull()
         }
+    }
+
+    private suspend fun warmHls(url: String, headers: Map<String, String>) {
+        if (!looksLikeHls(url, null)) return
+        withTimeoutOrNull(6_000L) {
+            runCatching {
+                val master = fetchPlaylist(url, headers) ?: return@runCatching
+                val variant = firstPlaylistUri(master, preferVariant = true)?.let { resolveRedirect(url, it) } ?: url
+                val mediaPlaylist = if (variant != url) fetchPlaylist(variant, headers) ?: master else master
+                val segment = firstPlaylistUri(mediaPlaylist, preferVariant = false)?.let { resolveRedirect(variant, it) }
+                    ?: return@runCatching
+                warmBytes(segment, headers)
+            }
+        }
+    }
+
+    private suspend fun fetchPlaylist(url: String, headers: Map<String, String>): String? {
+        val response = client.get(url) {
+            timeout {
+                requestTimeoutMillis = 3_000L
+                connectTimeoutMillis = 1_500L
+                socketTimeoutMillis = 3_000L
+            }
+            headers.forEach { (key, value) ->
+                if (!key.equals("Range", ignoreCase = true)) header(key, value)
+            }
+        }
+        val status = response.status.value
+        val location = response.headers["Location"]
+        if (status in 300..399 && !location.isNullOrBlank()) {
+            return fetchPlaylist(resolveRedirect(url, location), headers)
+        }
+        if (status != 200 && status != 206) return null
+        val text = response.bodyAsText()
+        return text.takeIf { it.contains("#EXTM3U") }
+    }
+
+    private suspend fun warmBytes(url: String, headers: Map<String, String>) {
+        val response = client.get(url) {
+            timeout {
+                requestTimeoutMillis = 3_000L
+                connectTimeoutMillis = 1_500L
+                socketTimeoutMillis = 3_000L
+            }
+            header("Range", "bytes=0-$WARM_BYTES")
+            headers.forEach { (key, value) ->
+                if (!key.equals("Range", ignoreCase = true)) header(key, value)
+            }
+        }
+        if (response.status.value == 200 || response.status.value == 206) {
+            readPrefix(response.bodyAsChannel(), WARM_BYTES)
+        }
+    }
+
+    private suspend fun readPrefix(channel: io.ktor.utils.io.ByteReadChannel, limit: Int) {
+        val buffer = ByteArray(16 * 1024)
+        var read = 0
+        while (read < limit && !channel.isClosedForRead) {
+            val n = channel.readAvailable(buffer, 0, minOf(buffer.size, limit - read))
+            if (n <= 0) break
+            read += n
+        }
+    }
+
+    private fun looksLikeHls(url: String, contentType: String?): Boolean {
+        val lower = url.lowercase()
+        val type = contentType?.lowercase().orEmpty()
+        return lower.contains(".m3u8") || type.contains("mpegurl") || type.contains("m3u8")
+    }
+
+    private fun firstPlaylistUri(playlist: String, preferVariant: Boolean): String? {
+        val lines = playlist.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+        if (preferVariant) {
+            var bestUri: String? = null
+            var bestBandwidth = -1
+            var index = 0
+            while (index < lines.size) {
+                val line = lines[index]
+                if (line.startsWith("#EXT-X-STREAM-INF")) {
+                    val bandwidth = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                    val uri = lines.getOrNull(index + 1)?.takeUnless { it.startsWith("#") }
+                    if (uri != null && bandwidth >= bestBandwidth) {
+                        bestBandwidth = bandwidth
+                        bestUri = uri
+                    }
+                }
+                index++
+            }
+            if (bestUri != null) return bestUri
+        }
+        return lines.firstOrNull { !it.startsWith("#") }
     }
 
     private fun resolveRedirect(current: String, location: String): String {

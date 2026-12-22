@@ -114,6 +114,8 @@ import com.nuvio.app.features.cloud.playbackVideoId
 import com.nuvio.app.features.cloud.providerPosterUrl
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.CollectionSyncService
+import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.details.DetailsStreamPrewarmer
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.downloads.DownloadItem
@@ -168,6 +170,9 @@ import com.nuvio.app.features.player.recordExternalPlaybackProgress
 import com.nuvio.app.features.player.ExternalPlayerPlatform
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
+import com.nuvio.app.features.player.SubtitleRequestExtras
+import com.nuvio.app.features.player.sanitizePlaybackHeaders
+import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SubtitleLanguageOption
 import com.nuvio.app.features.player.prepareExternalPlayerLaunch
@@ -202,6 +207,7 @@ import com.nuvio.app.features.streams.StreamLaunch
 import com.nuvio.app.features.streams.PlaybackAvailability
 import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamLaunchStore
+import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import com.nuvio.app.features.streams.StreamsRepository
 import com.nuvio.app.features.tracking.RewatchPromptHost
 import com.nuvio.app.features.tracking.TrackingLibraryTab
@@ -1146,6 +1152,88 @@ internal fun MainAppContent(
             }
         }
 
+        fun openPrewarmedPlayer(
+            type: String,
+            videoId: String,
+            parentMetaId: String,
+            parentMetaType: String,
+            title: String,
+            logo: String?,
+            poster: String?,
+            background: String?,
+            seasonNumber: Int?,
+            episodeNumber: Int?,
+            episodeTitle: String?,
+            episodeThumbnail: String?,
+            pauseDescription: String?,
+            resumePositionMs: Long,
+            resumeProgressFraction: Float?,
+            stream: com.nuvio.app.features.streams.StreamItem,
+            sourceUrl: String,
+        ) {
+            val headers = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request)
+            val responseHeaders = sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response)
+            StreamLinkCacheRepository.save(
+                contentKey = StreamLinkCacheRepository.contentKey(
+                    type = type,
+                    videoId = videoId,
+                    parentMetaId = parentMetaId,
+                    season = seasonNumber,
+                    episode = episodeNumber,
+                ),
+                url = sourceUrl,
+                streamName = stream.streamLabel,
+                addonName = stream.addonName,
+                addonId = stream.addonId,
+                requestHeaders = headers,
+                responseHeaders = responseHeaders,
+                filename = stream.behaviorHints.filename,
+                videoHash = stream.behaviorHints.videoHash,
+                videoSize = stream.behaviorHints.videoSize,
+                infoHash = stream.p2pInfoHash,
+                fileIdx = stream.p2pFileIdx,
+                bingeGroup = stream.behaviorHints.bingeGroup,
+                streamType = stream.streamType,
+                addonLogo = stream.addonLogo,
+                streamDescription = stream.streamSubtitle,
+                clearKeys = stream.behaviorHints.clearKeys,
+            )
+            val playerLaunch = PlayerLaunch(
+                profileId = activePlaybackProfileId,
+                title = title,
+                sourceUrl = sourceUrl,
+                sourceHeaders = headers,
+                sourceResponseHeaders = responseHeaders,
+                externalSubtitles = stream.externalSubtitles,
+                streamType = stream.streamType,
+                logo = logo,
+                poster = poster,
+                background = background,
+                seasonNumber = seasonNumber,
+                episodeNumber = episodeNumber,
+                episodeTitle = episodeTitle,
+                episodeThumbnail = episodeThumbnail,
+                streamTitle = stream.streamLabel,
+                streamSubtitle = stream.streamSubtitle,
+                bingeGroup = stream.behaviorHints.bingeGroup,
+                pauseDescription = pauseDescription,
+                providerName = stream.addonName,
+                providerAddonId = stream.addonId,
+                contentType = type,
+                videoId = videoId,
+                parentMetaId = parentMetaId,
+                parentMetaType = parentMetaType,
+                initialPositionMs = resumePositionMs,
+                initialProgressFraction = resumeProgressFraction,
+                subtitleExtras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
+                sourceFilename = stream.behaviorHints.filename,
+                stream = stream.copy(url = sourceUrl),
+                sourceAutoSelected = true,
+            )
+            val launchId = PlayerLaunchStore.put(playerLaunch)
+            navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+        }
+
         fun launchPlaybackWithDownloadPreference(
             type: String,
             videoId: String,
@@ -1219,6 +1307,47 @@ internal fun MainAppContent(
             if (!isPartyMedia && !PlaybackAvailability.current().canPlay(type, videoId, parentMetaId, seasonNumber, episodeNumber)) {
                 NuvioToastController.show(playbackUnavailableMessage)
                 return
+            }
+
+            if (!manualSelection && !forceExternalPlayer && !playerSettingsUiState.externalPlayerEnabled) {
+                val warmed = DetailsStreamPrewarmer.readyFor(videoId)
+                val warmedStream = warmed?.stream
+                val warmedUrl = warmed?.resolvedUrl?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+                val canOpenDirectly = warmedStream != null &&
+                    warmedUrl != null &&
+                    warmedStream.playableDirectUrl != null &&
+                    !warmedStream.needsUsenetPreparation &&
+                    warmedStream.serverTarget == null &&
+                    warmedStream.youTubeIdToResolve == null &&
+                    !warmedStream.shouldOpenExternally &&
+                    !DirectDebridPlaybackResolver.shouldResolveToPlayableStream(warmedStream)
+                if (canOpenDirectly && warmedStream != null && warmedUrl != null) {
+                    coroutineScope.launch {
+                        val resolved = DetailsStreamPrewarmer.resolvedReady(videoId) ?: warmed
+                        val playUrl = resolved?.resolvedUrl?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) } ?: warmedUrl
+                        val playStream = resolved?.stream ?: warmedStream
+                        openPrewarmedPlayer(
+                            type = type,
+                            videoId = videoId,
+                            parentMetaId = parentMetaId,
+                            parentMetaType = parentMetaType,
+                            title = title,
+                            logo = logo,
+                            poster = poster,
+                            background = background,
+                            seasonNumber = seasonNumber,
+                            episodeNumber = episodeNumber,
+                            episodeTitle = episodeTitle,
+                            episodeThumbnail = episodeThumbnail,
+                            pauseDescription = pauseDescription,
+                            resumePositionMs = targetResumePositionMs,
+                            resumeProgressFraction = targetResumeProgressFraction,
+                            stream = playStream,
+                            sourceUrl = playUrl,
+                        )
+                    }
+                    return
+                }
             }
 
             val streamLaunchId = StreamLaunchStore.put(

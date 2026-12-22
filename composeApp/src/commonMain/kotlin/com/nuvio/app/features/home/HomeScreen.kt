@@ -708,6 +708,23 @@ fun HomeScreen(
         )
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
+    val homePrewarmItem = continueWatchingItems.firstOrNull() ?: upcomingItems.firstOrNull()
+    ScreenActivityEffect(
+        homePrewarmItem?.videoId,
+        homePrewarmItem?.seasonNumber,
+        homePrewarmItem?.episodeNumber,
+    ) { active ->
+        if (!active) return@ScreenActivityEffect
+        val item = homePrewarmItem ?: return@ScreenActivityEffect
+        if (item.videoId.isBlank()) return@ScreenActivityEffect
+        com.nuvio.app.features.details.DetailsStreamPrewarmer.start(
+            type = item.parentMetaType,
+            videoId = item.videoId,
+            season = item.seasonNumber,
+            episode = item.episodeNumber,
+            trailerPlaying = false,
+        )
+    }
     // Continue Watching carries no genre data, so a Categories selection hides it (like Netflix).
     val netflixContinueWatchingItems = remember(continueWatchingItems, netflixFilter, netflixCategory) {
         if (netflixCategory != null) emptyList()
