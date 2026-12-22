@@ -189,7 +189,7 @@ internal object DetailsStreamPrewarmer {
                 val url = directUrl(candidate) ?: return@repeat
                 slot.chosenUrl = url
                 val headers = candidate.behaviorHints.proxyHeaders?.request.orEmpty()
-                val resolved = StreamLinkProbe.resolve(url, headers, timeoutMs = 4_000L, readBytes = WARM_BYTES)
+                val resolved = StreamLinkProbe.resolve(url, headers, timeoutMs = 12_000L, readBytes = WARM_BYTES)
                 if (resolved != null) {
                     publish(slot, candidate, resolved)
                     warmHls(resolved, headers)

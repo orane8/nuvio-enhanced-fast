@@ -32,6 +32,7 @@ private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
 
 private const val BACKUP_PROBE_COUNT = 5
 private const val EARLY_BACKUP_SEARCH_MS = 5_000L
+private const val STALLED_SOURCE_PROBE_MS = 4_000L
 private const val SOURCE_FALLBACK_SEARCH_MS = 15_000L
 
 /** How long a source may stay silent before its link and the backups are checked. */
@@ -188,7 +189,7 @@ internal suspend fun PlayerScreenRuntime.switchToBackupIfSourceIsDead() {
     markActiveSourceTried(videoId)
     val prober = BackupProber(stalledUrl)
     val backup = coroutineScope {
-        val sourceAnswers = async { StreamLinkProbe.resolve(stalledUrl, activeSourceHeaders) != null }
+        val sourceAnswers = async { StreamLinkProbe.resolve(stalledUrl, activeSourceHeaders, timeoutMs = STALLED_SOURCE_PROBE_MS) != null }
         val liveBackup = async {
             PlayerStreamsRepository.loadSources(
                 type = contentType ?: parentMetaType,

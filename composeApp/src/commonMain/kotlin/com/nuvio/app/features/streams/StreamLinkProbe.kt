@@ -23,11 +23,12 @@ internal object StreamLinkProbe {
     private const val DEFAULT_USER_AGENT = "Lavf/62.12.102"
     private val client by lazy { createApiHttpClient() }
 
+    // Working add-on hosts can need several seconds to answer, so the default limit is generous.
     /** The final URL after redirects when [url] sends media bytes in time, or null when it does not. */
     suspend fun resolve(
         url: String,
         headers: Map<String, String>,
-        timeoutMs: Long = 2_500L,
+        timeoutMs: Long = 8_000L,
         readBytes: Int = 16 * 1024,
     ): String? = withTimeoutOrNull(timeoutMs) {
         try {
@@ -52,7 +53,7 @@ internal object StreamLinkProbe {
         client.prepareGet(url) {
             timeout {
                 requestTimeoutMillis = timeoutMs
-                connectTimeoutMillis = 2_000L
+                connectTimeoutMillis = 4_000L
                 socketTimeoutMillis = timeoutMs
             }
             header("Range", "bytes=0-${readBytes - 1}")
