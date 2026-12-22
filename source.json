@@ -17,6 +17,49 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.9.20",
+          "date": "2026-12-21T22:25:07-05:00",
+          "localizedDescription": "Build 184: Fixed Details-page stream pre-warmer (Wi-Fi retry, redirects, instant first-stream Ready pill) and wired the Netflix-style Episode card Download icon directly to Onyx's episode download picker with live progress.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.20/Onyx-1.1.0-beta.9.20-build184.ipa",
+          "size": 144134196,
+          "minOSVersion": "16.0"
+        },
+        {
+          "version": "1.1.0-beta.9.19",
+          "date": "2026-12-21T20:52:34-05:00",
+          "localizedDescription": "Final polish build (183): Details-page stream pre-warmer with Ready pill, instant auto-play handoff, Resume/Next-Up episode pre-fetch, Next-Episode preload on by default, plain-English error card, aligned Cast button, and Netflix-style episode cards.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.19/Onyx-1.1.0-beta.9.19-build183.ipa",
+          "size": 144098630,
+          "minOSVersion": "16.0"
+        },
+        {
+          "version": "1.1.0-beta.9.18",
+          "buildVersion": "182",
+          "date": "2026-12-21T22:58:56Z",
+          "localizedDescription": "Onyx 1.1.0-beta.9.18 (build 182): playback lock-in fix so the black loading screen never returns once video starts, stops mid-playback auto-switching, and retries resolved stream URLs on iOS stall recovery.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.18/onyx-1.1.0-beta.9.18-release.ipa",
+          "size": 144064151,
+          "minOSVersion": "16.0"
+        },
+        {
+          "version": "1.1.0-beta.9.17",
+          "buildVersion": "181",
+          "date": "2026-12-21T21:58:31Z",
+          "localizedDescription": "Onyx 1.1.0-beta.9.17 (build 181): HLS playback fix for VidCore & Cinejoy, Profile Picker branding, Continue Watching info button, hands-free startup fallback, and Download Live Activity.",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.17/onyx-1.1.0-beta.9.17-release.ipa",
+          "size": 144067610,
+          "minOSVersion": "16.0"
+        },
+        {
+          "version": "1.1.0-beta.9.15",
+          "buildVersion": "179",
+          "date": "2026-12-21T19:47:04Z",
+          "localizedDescription": "Onyx 1.1.0-beta.9.15 (build 179).",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.15/onyx-1.1.0-beta.9.15-release.ipa",
+          "size": 107755163,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.0-beta.9.14",
           "buildVersion": "178",
           "date": "2026-12-21T15:30:46Z",
@@ -125,10 +168,11 @@
           "minOSVersion": "16.0"
         }
       ],
-      "version": "1.1.0-beta.9.14",
-      "versionDate": "2026-12-21T15:30:46Z",
-      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.14/onyx-1.1.0-beta.9.14-release.ipa",
-      "size": 107583349
+      "version": "1.1.0-beta.9.20",
+      "versionDate": "2026-12-21T22:25:07-05:00",
+      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.20/Onyx-1.1.0-beta.9.20-build184.ipa",
+      "size": 144134196,
+      "versionDescription": "Build 184: Fixed Details-page stream pre-warmer (Wi-Fi retry, redirects, instant first-stream Ready pill) and wired the Netflix-style Episode card Download icon directly to Onyx's episode download picker with live progress."
     }
   ],
   "news": []
