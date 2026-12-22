@@ -68,6 +68,7 @@ internal fun List<AddonStreamGroup>.toEmptyStateReason(anyLoading: Boolean): Str
         return null
     }
 
+    if (any { it.error == STREAM_TIMEOUT_ERROR }) return StreamsEmptyStateReason.StreamProviderTimedOut
     return if (isNotEmpty() && all { !it.error.isNullOrBlank() }) {
         StreamsEmptyStateReason.StreamFetchFailed
     } else {

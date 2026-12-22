@@ -427,6 +427,12 @@ final class NuvioTabSegmentedControl: UISegmentedControl {
         let proxy = NuvioDisplayLinkProxy(control: self)
         displayLinkProxy = proxy
         let link = CADisplayLink(target: proxy, selector: #selector(NuvioDisplayLinkProxy.tick))
+        if #available(iOS 15.0, *), let screen = window?.windowScene?.screen {
+            let peak = Float(screen.maximumFramesPerSecond)
+            if peak > 60 {
+                link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: peak, preferred: peak)
+            }
+        }
         link.add(to: .main, forMode: .common)
         displayLink = link
     }
@@ -434,6 +440,7 @@ final class NuvioTabSegmentedControl: UISegmentedControl {
     private func wakeDisplayLink() {
         displayLink?.isPaused = false
         stableFrames = 0
+        lastLensRect = .null // layout can change the icon frames without moving the lens
     }
 
     private func lensRect() -> CGRect {
@@ -467,10 +474,8 @@ final class NuvioTabSegmentedControl: UISegmentedControl {
         let rect = lensRect()
         if rect == lastLensRect {
             stableFrames += 1
-            if stableFrames >= 3 {
-                displayLink?.isPaused = true
-                return
-            }
+            if stableFrames >= 3 { displayLink?.isPaused = true }
+            return // no new paths or transactions while the lens is stationary
         } else {
             stableFrames = 0
             lastLensRect = rect

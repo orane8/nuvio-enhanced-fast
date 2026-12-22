@@ -23,12 +23,6 @@ import com.nuvio.app.features.streams.StreamSearchTargets
 import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.features.streams.supportsStream
 import com.nuvio.app.features.streams.toPluginProviderGroups
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
-import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +53,8 @@ internal data class DetailsPrewarmReady(
     val resolvedUrl: String,
     val originalUrl: String,
     val readyAtMs: Long,
+    val verified: Boolean,
+    val profileId: Int,
 )
 
 internal data class DetailsPrewarmTarget(
@@ -74,7 +70,6 @@ internal data class DetailsPrewarmTarget(
  */
 internal object DetailsStreamPrewarmer {
     private const val FRESH_MS = 4 * 60 * 1000L
-    private const val WARM_BYTES = 262_143
     private const val STAGGER_MS = 1_200L
     private const val MAX_VERIFY = 4
     // One thread, so results of several titles never touch the slots at the same time.
@@ -84,7 +79,7 @@ internal object DetailsStreamPrewarmer {
     private val _ready = MutableStateFlow<Map<String, DetailsPrewarmReady>>(emptyMap())
     val ready: StateFlow<Map<String, DetailsPrewarmReady>> = _ready.asStateFlow()
 
-    private class Slot(val target: DetailsPrewarmTarget) {
+    private class Slot(val target: DetailsPrewarmTarget, val profileId: Int) {
         var search: Job? = null
         var verify: Job? = null
         val found = mutableListOf<StreamItem>()
@@ -99,7 +94,7 @@ internal object DetailsStreamPrewarmer {
     }
 
     fun readyFor(videoId: String): DetailsPrewarmReady? =
-        _ready.value[videoId]?.takeIf { nowMs() - it.readyAtMs <= FRESH_MS }
+        _ready.value[videoId]?.takeIf { it.profileId == ProfileRepository.activeProfileId && nowMs() - it.readyAtMs <= FRESH_MS }
 
     /** Stops searching for [videoId]. A link check already running still finishes, so Play can use it. */
     fun cancel(videoId: String) {
@@ -116,11 +111,12 @@ internal object DetailsStreamPrewarmer {
     /** Latest resolved URL for a ready title, waiting briefly if its link is still being checked. */
     suspend fun resolvedReady(videoId: String, waitMs: Long = 700L): DetailsPrewarmReady? {
         val current = readyFor(videoId) ?: return null
+        if (current.verified) return current
         val checking = slots.value[videoId]?.verify
         if (checking != null && checking.isActive) {
             withTimeoutOrNull(waitMs) { checking.join() }
         }
-        return readyFor(videoId) ?: current
+        return readyFor(videoId)
     }
 
     /** Warms the title that is open, ahead of any others still searching. */
@@ -150,6 +146,8 @@ internal object DetailsStreamPrewarmer {
             // retry when transportState changes, so do not treat this as final.
             return
         }
+        val profileId = ProfileRepository.activeProfileId
+        slots.value.filterValues { it.profileId != profileId }.keys.forEach(::forget)
         val wantedIds = wanted.mapTo(mutableSetOf()) { it.videoId }
         slots.value.keys.filterNot { it in wantedIds }.forEach(::cancel)
         _ready.update { ready -> ready.filterValues { nowMs() - it.readyAtMs <= FRESH_MS } }
@@ -158,10 +156,10 @@ internal object DetailsStreamPrewarmer {
         var queued = 0
         wanted.forEach { target ->
             val existing = slots.value[target.videoId]
-            if (existing?.search?.isActive == true) return@forEach
+            if (existing?.search?.isActive == true || existing?.verify?.isActive == true) return@forEach
             if (readyFor(target.videoId) != null) return@forEach
             forget(target.videoId)
-            val slot = Slot(target)
+            val slot = Slot(target, profileId)
             val waitMs = STAGGER_MS * queued++
             slots.update { it + (target.videoId to slot) }
             slot.search = scope.launch {
@@ -181,39 +179,54 @@ internal object DetailsStreamPrewarmer {
         val bestUrl = directUrl(best) ?: return
         if (bestUrl == slot.chosenUrl) return
         slot.chosenUrl = bestUrl
-        if (readyFor(slot.target.videoId) == null) publish(slot, best, bestUrl)
+        if (readyFor(slot.target.videoId) == null) publish(slot, best, bestUrl, verified = false)
         slot.verify?.cancel()
         slot.verify = scope.launch {
             repeat(MAX_VERIFY) {
-                val candidate = ranked(slot).firstOrNull() ?: return@repeat
-                val url = directUrl(candidate) ?: return@repeat
+                val candidate = ranked(slot).firstOrNull() ?: return@launch
+                val url = directUrl(candidate) ?: return@launch
                 slot.chosenUrl = url
                 val headers = candidate.behaviorHints.proxyHeaders?.request.orEmpty()
-                val resolved = StreamLinkProbe.resolve(url, headers, timeoutMs = 12_000L, readBytes = WARM_BYTES)
-                if (resolved != null) {
-                    publish(slot, candidate, resolved)
-                    warmHls(resolved, headers)
+                val probe = StreamLinkProbe.checkLink(url, headers, 6_000L, 16 * 1024, client)
+                if (probe is StreamLinkProbe.Result.Live) {
+                    val resolved = probe.url
+                    publish(slot, candidate, resolved, verified = true)
+                    if (resolved.contains(".m3u8", ignoreCase = true)) {
+                        warmHls(client, resolved, StreamLinkProbe.redirectHeaders(url, resolved, headers))
+                    }
                     return@launch
                 }
+                if (slots.value[slot.target.videoId] !== slot) return@launch
                 slot.dead += url
-                _ready.update { ready ->
-                    if (ready[slot.target.videoId]?.originalUrl == url) ready - slot.target.videoId else ready
+                // Don't discard a usable optimistic URL just because a server refused a range.
+                if (probe == StreamLinkProbe.Result.Dead) {
+                    _ready.update { ready ->
+                        if (ready[slot.target.videoId]?.originalUrl == url) ready - slot.target.videoId else ready
+                    }
                 }
             }
         }
     }
 
-    private fun publish(slot: Slot, stream: StreamItem, url: String) {
+    private fun publish(slot: Slot, stream: StreamItem, url: String, verified: Boolean) {
         // A newer search for the same title owns the entry now.
-        if (slots.value[slot.target.videoId] !== slot) return
+        if (slots.value[slot.target.videoId] !== slot || slot.profileId != ProfileRepository.activeProfileId) return
+        val original = directUrl(stream) ?: url
+        val proxy = stream.behaviorHints.proxyHeaders
+        val playbackStream = if (original == url || proxy?.request == null) stream.copy(url = url) else {
+            val safe = StreamLinkProbe.redirectHeaders(original, url, proxy.request.orEmpty())
+            stream.copy(url = url, behaviorHints = stream.behaviorHints.copy(proxyHeaders = proxy.copy(request = safe)))
+        }
         _ready.update {
             it + (
                 slot.target.videoId to DetailsPrewarmReady(
                     videoId = slot.target.videoId,
-                    stream = stream.copy(url = url),
+                    stream = playbackStream,
                     resolvedUrl = url,
-                    originalUrl = directUrl(stream) ?: url,
+                    originalUrl = original,
                     readyAtMs = nowMs(),
+                    verified = verified,
+                    profileId = slot.profileId,
                 )
             )
         }
@@ -312,94 +325,4 @@ internal object DetailsStreamPrewarmer {
         }
     }
 
-    private suspend fun warmHls(url: String, headers: Map<String, String>) {
-        if (!looksLikeHls(url, null)) return
-        withTimeoutOrNull(6_000L) {
-            runCatching {
-                val master = fetchPlaylist(url, headers) ?: return@runCatching
-                val variant = firstPlaylistUri(master, preferVariant = true)?.let { StreamLinkProbe.resolveRedirect(url, it) } ?: url
-                val mediaPlaylist = if (variant != url) fetchPlaylist(variant, headers) ?: master else master
-                val segment = firstPlaylistUri(mediaPlaylist, preferVariant = false)?.let { StreamLinkProbe.resolveRedirect(variant, it) }
-                    ?: return@runCatching
-                warmBytes(segment, headers)
-            }
-        }
-    }
-
-    private suspend fun fetchPlaylist(url: String, headers: Map<String, String>): String? {
-        val response = client.get(url) {
-            timeout {
-                requestTimeoutMillis = 3_000L
-                connectTimeoutMillis = 1_500L
-                socketTimeoutMillis = 3_000L
-            }
-            headers.forEach { (key, value) ->
-                if (!key.equals("Range", ignoreCase = true)) header(key, value)
-            }
-        }
-        val status = response.status.value
-        val location = response.headers["Location"]
-        if (status in 300..399 && !location.isNullOrBlank()) {
-            return fetchPlaylist(StreamLinkProbe.resolveRedirect(url, location), headers)
-        }
-        if (status != 200 && status != 206) return null
-        val text = response.bodyAsText()
-        return text.takeIf { it.contains("#EXTM3U") }
-    }
-
-    private suspend fun warmBytes(url: String, headers: Map<String, String>) {
-        val response = client.get(url) {
-            timeout {
-                requestTimeoutMillis = 3_000L
-                connectTimeoutMillis = 1_500L
-                socketTimeoutMillis = 3_000L
-            }
-            header("Range", "bytes=0-$WARM_BYTES")
-            headers.forEach { (key, value) ->
-                if (!key.equals("Range", ignoreCase = true)) header(key, value)
-            }
-        }
-        if (response.status.value == 200 || response.status.value == 206) {
-            readPrefix(response.bodyAsChannel(), WARM_BYTES)
-        }
-    }
-
-    private suspend fun readPrefix(channel: io.ktor.utils.io.ByteReadChannel, limit: Int) {
-        val buffer = ByteArray(16 * 1024)
-        var read = 0
-        while (read < limit && !channel.isClosedForRead) {
-            val n = channel.readAvailable(buffer, 0, minOf(buffer.size, limit - read))
-            if (n <= 0) break
-            read += n
-        }
-    }
-
-    private fun looksLikeHls(url: String, contentType: String?): Boolean {
-        val lower = url.lowercase()
-        val type = contentType?.lowercase().orEmpty()
-        return lower.contains(".m3u8") || type.contains("mpegurl") || type.contains("m3u8")
-    }
-
-    private fun firstPlaylistUri(playlist: String, preferVariant: Boolean): String? {
-        val lines = playlist.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-        if (preferVariant) {
-            var bestUri: String? = null
-            var bestBandwidth = -1
-            var index = 0
-            while (index < lines.size) {
-                val line = lines[index]
-                if (line.startsWith("#EXT-X-STREAM-INF")) {
-                    val bandwidth = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
-                    val uri = lines.getOrNull(index + 1)?.takeUnless { it.startsWith("#") }
-                    if (uri != null && bandwidth >= bestBandwidth) {
-                        bestBandwidth = bandwidth
-                        bestUri = uri
-                    }
-                }
-                index++
-            }
-            if (bestUri != null) return bestUri
-        }
-        return lines.firstOrNull { !it.startsWith("#") }
-    }
 }

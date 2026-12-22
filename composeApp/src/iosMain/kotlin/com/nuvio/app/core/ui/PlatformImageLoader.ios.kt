@@ -74,10 +74,17 @@ private fun releaseImageAndKotlinMemory() {
 fun trimImageMemoryForPlayback() {
     AppMemoryRelief.beforePlayback()
     val memoryCache = SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache
-    if (isPhone) memoryCache?.clear() else memoryCache?.trimToSize(IosImageMemoryCacheDuringPlaybackBytes)
+    // Retain a small hot set of visible posters on larger phones. A real memory
+    // warning still clears the entire cache through releaseImageAndKotlinMemory.
+    val lowMemoryPhone = isPhone && NSProcessInfo.processInfo.physicalMemory.toLong() <= 4 * GigaByte
+    when {
+        lowMemoryPhone -> memoryCache?.clear()
+        isPhone -> memoryCache?.trimToSize(12 * MegaByte)
+        else -> memoryCache?.trimToSize(IosImageMemoryCacheDuringPlaybackBytes)
+    }
     suspendAnimatedImagesForPlayback()
     kotlin.native.runtime.GC.collect()
-    if (isPhone) kotlin.native.runtime.GC.collect()
+    if (lowMemoryPhone) kotlin.native.runtime.GC.collect()
 }
 
 @OptIn(kotlin.native.runtime.NativeRuntimeApi::class)

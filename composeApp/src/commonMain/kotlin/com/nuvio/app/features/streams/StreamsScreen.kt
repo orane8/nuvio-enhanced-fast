@@ -1499,6 +1499,11 @@ private fun EmptyStateBlock(
             message = stringResource(Res.string.playback_unavailable_message)
         }
 
+        StreamsEmptyStateReason.StreamProviderTimedOut -> {
+            title = stringResource(Res.string.streams_addon_timeout_title)
+            message = stringResource(Res.string.streams_addon_timeout_message)
+        }
+
         StreamsEmptyStateReason.StreamFetchFailed -> {
             title = stringResource(Res.string.streams_empty_load_failed_title)
             message = stringResource(Res.string.streams_empty_load_failed_message)

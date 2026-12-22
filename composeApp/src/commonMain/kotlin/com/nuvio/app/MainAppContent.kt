@@ -1315,6 +1315,35 @@ internal fun MainAppContent(
                 return
             }
 
+            fun openStreamSearch() {
+                val streamLaunchId = StreamLaunchStore.put(
+                    StreamLaunch(
+                        profileId = activePlaybackProfileId,
+                        type = type,
+                        videoId = videoId,
+                        parentMetaId = parentMetaId,
+                        parentMetaType = parentMetaType,
+                        title = title,
+                        logo = logo,
+                        poster = poster,
+                        background = background,
+                        seasonNumber = seasonNumber,
+                        episodeNumber = episodeNumber,
+                        episodeTitle = episodeTitle,
+                        episodeThumbnail = episodeThumbnail,
+                        pauseDescription = pauseDescription,
+                        resumePositionMs = if (startFromBeginning) 0L else resumePositionMs,
+                        resumeProgressFraction = targetResumeProgressFraction,
+                        manualSelection = manualSelection,
+                        startFromBeginning = startFromBeginning,
+                        forceExternalPlayer = forceExternalPlayer,
+                    ),
+                )
+                navController.navigate(
+                    StreamRoute(launchId = streamLaunchId, title = title),
+                )
+            }
+
             if (!manualSelection && !forceExternalPlayer && !playerSettingsUiState.externalPlayerEnabled) {
                 val warmed = DetailsStreamPrewarmer.readyFor(videoId)
                 val warmedStream = warmed?.stream
@@ -1329,9 +1358,14 @@ internal fun MainAppContent(
                     !DirectDebridPlaybackResolver.shouldResolveToPlayableStream(warmedStream)
                 if (canOpenDirectly && warmedStream != null && warmedUrl != null) {
                     coroutineScope.launch {
-                        val resolved = DetailsStreamPrewarmer.resolvedReady(videoId) ?: warmed
-                        val playUrl = resolved?.resolvedUrl?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) } ?: warmedUrl
-                        val playStream = resolved?.stream ?: warmedStream
+                        val resolved = DetailsStreamPrewarmer.resolvedReady(videoId)
+                        if (resolved == null) {
+                            // Verification rejected the optimistic link while the tap was pending.
+                            openStreamSearch()
+                            return@launch
+                        }
+                        val playUrl = resolved.resolvedUrl
+                        val playStream = resolved.stream
                         openPrewarmedPlayer(
                             type = type,
                             videoId = videoId,
@@ -1356,32 +1390,7 @@ internal fun MainAppContent(
                 }
             }
 
-            val streamLaunchId = StreamLaunchStore.put(
-                StreamLaunch(
-                    profileId = activePlaybackProfileId,
-                    type = type,
-                    videoId = videoId,
-                    parentMetaId = parentMetaId,
-                    parentMetaType = parentMetaType,
-                    title = title,
-                    logo = logo,
-                    poster = poster,
-                    background = background,
-                    seasonNumber = seasonNumber,
-                    episodeNumber = episodeNumber,
-                    episodeTitle = episodeTitle,
-                    episodeThumbnail = episodeThumbnail,
-                    pauseDescription = pauseDescription,
-                    resumePositionMs = if (startFromBeginning) 0L else resumePositionMs,
-                    resumeProgressFraction = targetResumeProgressFraction,
-                    manualSelection = manualSelection,
-                    startFromBeginning = startFromBeginning,
-                    forceExternalPlayer = forceExternalPlayer,
-                ),
-            )
-            navController.navigate(
-                StreamRoute(launchId = streamLaunchId, title = title),
-            )
+            openStreamSearch()
         }
 
         fun openPartyMedia(media: PartyMedia) {

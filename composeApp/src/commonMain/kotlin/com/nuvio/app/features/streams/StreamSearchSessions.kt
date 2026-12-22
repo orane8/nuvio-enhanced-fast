@@ -3,8 +3,6 @@ package com.nuvio.app.features.streams
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.memory.PlaybackActivity
-import com.nuvio.app.features.addons.buildAddonResourceUrl
-import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.PluginScraperSlots
@@ -18,7 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -133,16 +132,15 @@ internal object StreamSearchSessions {
         )
     }
 
-    fun releaseIdleSessions() {
+    fun releaseIdleSessions(underPressure: Boolean = false) {
         scope.launch {
             mutex.withLock {
                 removeExpiredLocked()
                 val iterator = sessions.entries.iterator()
                 while (iterator.hasNext()) {
                     val session = iterator.next().value
-                    // Finished searches stay reusable for the 15-minute TTL. Only drop
-                    // searches that never produced a reusable result.
-                    if (session.completedAtMs == null && session.progress.value.isComplete) {
+                    // Drop reusable results only on a real memory warning.
+                    if ((underPressure || session.completedAtMs == null) && session.progress.value.isComplete) {
                         iterator.remove()
                         session.cancel()
                     }
@@ -173,7 +171,7 @@ internal object StreamSearchSessions {
             Session(targets.totalTasks).also { session ->
                 session.job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
-                        coroutineScope {
+                        supervisorScope {
                             val startedDuringPlayback = PlaybackActivity.isActive
                             launchStreamSearchTasks(
                                 targets = targets,
@@ -270,56 +268,30 @@ private fun CoroutineScope.launchStreamSearchTasks(
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
+    // One provider can throw before it returns its Result. Keep the other requests alive.
+    val failureHandler = CoroutineExceptionHandler { _, error ->
+        log.w { "Provider task failed: ${error::class.simpleName}" }
+    }
     val pluginSlots = PluginScraperSlots(PluginScrapingSettings.concurrency())
     targets.streamAddons.forEach { addon ->
-        launch {
-            val url = buildAddonResourceUrl(
-                manifestUrl = addon.manifest.transportUrl,
-                resource = "stream",
-                type = targets.type,
-                id = targets.videoId,
-            )
-            log.d { "Fetching streams from: $url" }
-            InAppLogger.info(
-                "Streams/AddonFetch",
-                "Fetching streams addon=${addon.addonName} addonId=${addon.addonId} url=${InAppLogger.redactUrl(url)}",
-            )
-            val group = runCatchingUnlessCancelled {
-                val payload = fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
-                StreamParser.parse(
-                    payload = payload,
-                    addonName = addon.addonName,
-                    addonId = addon.addonId,
-                    addonLogo = addon.manifest.logoUrl,
-                )
-            }.fold(
-                onSuccess = { streams ->
-                    log.d { "Got ${streams.size} streams from ${addon.addonName}" }
-                    InAppLogger.info("Streams/AddonFetch", "Loaded streams addon=${addon.addonName} count=${streams.size}")
-                    AddonStreamGroup(addon.addonName, addon.addonId, streams, isLoading = false)
-                },
-                onFailure = { error ->
-                    log.w(error) { "Failed to fetch streams from ${addon.addonName}" }
-                    InAppLogger.warn("Streams/AddonFetch", "Failed addon=${addon.addonName} error=${InAppLogger.throwableSummary(error)}")
-                    AddonStreamGroup(addon.addonName, addon.addonId, emptyList(), isLoading = false, error = error.message)
-                },
-            )
+        launch(failureHandler) {
+            val group = StreamSourceLoader.fetchAddonGroup(addon, targets.type, targets.videoId, forceRefresh)
             onCompletion(StreamLoadCompletion.Addon(group.withDebridAvailability()))
         }
     }
 
     targets.serverSources.forEach { source ->
-        launch { onCompletion(StreamLoadCompletion.Addon(source.load())) }
+        launch(failureHandler) { onCompletion(StreamLoadCompletion.Addon(source.load())) }
     }
 
     targets.usenetSource?.let { source ->
         // Each update replaces the group; it stays loading until every indexer answered.
-        launch { source.search().collect { group -> onCompletion(StreamLoadCompletion.Addon(group)) } }
+        launch(failureHandler) { source.search().collect { group -> onCompletion(StreamLoadCompletion.Addon(group)) } }
     }
 
     targets.pluginProviderGroups.forEach { providerGroup ->
         providerGroup.scrapers.forEach { scraper ->
-            launch {
+            launch(failureHandler) {
                 InAppLogger.info(
                     "Streams/PluginFetch",
                     "Executing scraper=${scraper.name} provider=${providerGroup.addonName} type=${targets.type} id=${targets.videoId} season=${targets.season ?: -1} episode=${targets.episode ?: -1}",

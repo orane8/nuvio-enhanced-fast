@@ -169,12 +169,22 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         // A source that does not finish loading within the configured time counts as failed when
         // falling back to the next source. It has an effect only where that fallback applies.
         val startupTimeoutSeconds = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
+        val startupSource = activeSourceUrl
         val startupWait = TimeSource.Monotonic.markNow()
         delay(minOf(STALLED_SOURCE_CHECK_MS, startupTimeoutSeconds * 1_000L))
         // A switch changes the active source, which restarts this effect for the new one.
-        switchToBackupIfSourceIsDead()
+        try {
+            withTimeoutOrNull(startupTimeoutSeconds * 1_000L - startupWait.elapsedNow().inWholeMilliseconds) {
+                switchToBackupIfSourceIsDead()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Optional probing must never disable the player's normal startup deadline.
+        }
+        if (activeSourceUrl != startupSource) return@LaunchedEffect
         delay((startupTimeoutSeconds * 1_000L - startupWait.elapsedNow().inWholeMilliseconds).coerceAtLeast(0L))
-        if (!initialLoadCompleted && errorMessage == null) {
+        if (activeSourceUrl == startupSource && !initialLoadCompleted && errorMessage == null) {
             val timeoutMessage = getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds)
             if (!tryFallbackToNextSourceAfterError(timeoutMessage)) {
                 errorMessage = timeoutMessage

@@ -720,9 +720,19 @@ fun HomeScreen(
             mode = continueWatchingPreferences.sortMode,
         )
     }
-    val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
-    val homePrewarmTargets = remember(continueWatchingItems, upcomingItems) {
-        continueWatchingItems.ifEmpty { upcomingItems.take(1) }.take(HomePrewarmCount).map { item ->
+    // Continue Watching carries no genre data, so a Categories selection hides it (like Netflix).
+    val netflixContinueWatchingItems = remember(continueWatchingItems, netflixFilter, netflixCategory) {
+        if (netflixCategory != null) emptyList()
+        else continueWatchingItems.filter { netflixTypeMatchesFilter(it.parentMetaType, netflixFilter) }
+    }
+    val netflixUpcomingItems = remember(upcomingItems, netflixFilter, netflixCategory) {
+        if (netflixCategory != null) emptyList()
+        else upcomingItems.filter { netflixTypeMatchesFilter(it.parentMetaType, netflixFilter) }
+    }
+
+    val hasContinueWatchingRows = netflixContinueWatchingItems.isNotEmpty() || netflixUpcomingItems.isNotEmpty()
+    val homePrewarmTargets = remember(netflixContinueWatchingItems, netflixUpcomingItems) {
+        netflixContinueWatchingItems.ifEmpty { netflixUpcomingItems.take(1) }.take(HomePrewarmCount).map { item ->
             DetailsPrewarmTarget(
                 type = item.parentMetaType,
                 videoId = item.videoId,
@@ -732,17 +742,8 @@ fun HomeScreen(
         }
     }
     val homePrewarmTransport by DownloadNetworkGuard.transportState.collectAsStateWithLifecycle()
-    ScreenActivityEffect(homePrewarmTargets, homePrewarmTransport) { active ->
-        if (active && homePrewarmTargets.isNotEmpty()) DetailsStreamPrewarmer.startAll(homePrewarmTargets)
-    }
-    // Continue Watching carries no genre data, so a Categories selection hides it (like Netflix).
-    val netflixContinueWatchingItems = remember(continueWatchingItems, netflixFilter, netflixCategory) {
-        if (netflixCategory != null) emptyList()
-        else continueWatchingItems.filter { netflixTypeMatchesFilter(it.parentMetaType, netflixFilter) }
-    }
-    val netflixUpcomingItems = remember(upcomingItems, netflixFilter, netflixCategory) {
-        if (netflixCategory != null) emptyList()
-        else upcomingItems.filter { netflixTypeMatchesFilter(it.parentMetaType, netflixFilter) }
+    ScreenActivityEffect(activeProfileId, homePrewarmTargets, homePrewarmTransport, continueWatchingPreferences.isVisible) { active ->
+        if (active && continueWatchingPreferences.isVisible && homePrewarmTargets.isNotEmpty()) DetailsStreamPrewarmer.startAll(homePrewarmTargets)
     }
 
     ScreenActivityEffect(activeProfileId, continueWatchingItems.isNotEmpty(), hasUserScrolledContinueWatching) { active ->
@@ -1174,7 +1175,10 @@ fun HomeScreen(
             } else {
                 0.dp
             }
+        val topInset = maxOf(platformPhysicalTopInset(), WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+        val topBarReserve = netflixPinnedTopBarHeight.takeIf { it > 0.dp } ?: (topInset + 100.dp)
         val mobileHeroBelowSectionHeightHint = remember(
+            topBarReserve,
             maxWidth.value,
             continueWatchingPreferences.isVisible,
             continueWatchingPreferences.style,
@@ -1192,7 +1196,8 @@ fun HomeScreen(
                     style = continueWatchingPreferences.style,
                     layout = continueWatchingLayout,
                     basePosterWidthDp = posterCardStyle.widthDp,
-                ) + nativeBottomNavigationOverlayHeight
+                ) + nativeBottomNavigationOverlayHeight + topBarReserve +
+                    8.dp + 20.dp + 12.dp // top gap, page dots and list spacing
             } else {
                 null
             }
@@ -1252,18 +1257,7 @@ fun HomeScreen(
                 autoHidesNativeTabBar = true,
             ) {
                 item(key = "netflix_home_top_bar_space", contentType = "top_bar") {
-                    val spacerStatusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                    val spacerPhysicalInset = platformPhysicalTopInset()
-                    val spacerTopInset = if (spacerPhysicalInset > spacerStatusInset) spacerPhysicalInset else spacerStatusInset
-                    // Reserve the pinned top bar's real height (+ small gap) so the hero card
-                    // starts below the filter pills. The list adds a 12dp gap after this spacer
-                    // and the hero card adds 4dp top padding.
-                    val measuredTopBarHeight = netflixPinnedTopBarHeight
-                    val topBarReserve = if (measuredTopBarHeight > 0.dp) {
-                        measuredTopBarHeight
-                    } else {
-                        spacerTopInset + 100.dp
-                    }
+                    // Share the measured header height with the hero and its loading placeholder.
                     val heroCardExtraPadding = if (showHeroSlot) 4.dp else 0.dp
                     Spacer(
                         modifier = Modifier

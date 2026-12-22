@@ -346,6 +346,7 @@ enum class StreamsEmptyStateReason {
     NoCompatibleAddons,
     NoStreamsFound,
     StreamFetchFailed,
+    StreamProviderTimedOut,
 }
 
 data class StreamsUiState(

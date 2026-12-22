@@ -140,6 +140,11 @@ class SmartDownloadsTest {
             season = 0,
             episode = 2,
             title = "OVA 2",
+            thumbnail = null,
+            overview = null,
+            released = null,
+            isWatched = false,
+            unairedMessage = null,
             hasAired = true,
         )
         val shuffledEarlier = NextEpisodeInfo(
@@ -147,6 +152,11 @@ class SmartDownloadsTest {
             season = 1,
             episode = 1,
             title = "Ep 1",
+            thumbnail = null,
+            overview = null,
+            released = null,
+            isWatched = false,
+            unairedMessage = null,
             hasAired = true,
         )
         val unaired = NextEpisodeInfo(
@@ -154,6 +164,11 @@ class SmartDownloadsTest {
             season = 1,
             episode = 4,
             title = "Ep 4",
+            thumbnail = null,
+            overview = null,
+            released = null,
+            isWatched = false,
+            unairedMessage = null,
             hasAired = false,
         )
         val validNext = NextEpisodeInfo(
@@ -161,6 +176,11 @@ class SmartDownloadsTest {
             season = 1,
             episode = 4,
             title = "Ep 4",
+            thumbnail = null,
+            overview = null,
+            released = null,
+            isWatched = false,
+            unairedMessage = null,
             hasAired = true,
         )
 

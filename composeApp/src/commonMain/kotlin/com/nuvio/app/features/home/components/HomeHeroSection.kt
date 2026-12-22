@@ -93,7 +93,6 @@ import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
 import com.nuvio.app.core.ui.ArtworkResolutionTarget
 import com.nuvio.app.core.ui.highResolutionArtworkUrl
 import androidx.compose.ui.graphics.FilterQuality
-import coil3.size.Size
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -147,7 +146,7 @@ private const val HERO_SWIPE_THRESHOLD_FRACTION = 0.16f
 private const val HERO_SWIPE_VELOCITY_THRESHOLD = 300f
 private const val HERO_AUTO_SCROLL_INTERVAL_MS = 8_000L
 private const val MOBILE_HERO_VIEWPORT_RATIO = 0.82f
-private const val MOBILE_PORTRAIT_HERO_WIDTH_RATIO = 1.5f
+private const val MOBILE_PORTRAIT_HERO_WIDTH_RATIO = 1.16f
 private const val MOBILE_HERO_MIN_HEIGHT_DP = 360f
 private const val MOBILE_HERO_MAX_HEIGHT_DP = 760f
 private const val TABLET_LANDSCAPE_HERO_HEIGHT_MULTIPLIER = 1.5f
@@ -201,6 +200,7 @@ internal fun cardHeroHeight(
     maxWidth: Dp,
     viewportHeight: Dp?,
     isTablet: Boolean,
+    belowSectionHeight: Dp? = null,
 ): Dp = if (heroUsesWideArtwork(maxWidth, viewportHeight, isTablet)) {
     val wideHeight = maxWidth * BACKDROP_HEIGHT_RATIO
     if (viewportHeight != null) {
@@ -209,7 +209,9 @@ internal fun cardHeroHeight(
         wideHeight
     }
 } else {
-    maxWidth * TMDB_POSTER_HEIGHT_RATIO
+    val natural = maxWidth * TMDB_POSTER_HEIGHT_RATIO
+    if (viewportHeight == null || belowSectionHeight == null) natural
+    else minOf(natural, (viewportHeight - belowSectionHeight).coerceAtLeast(220.dp))
 }
 
 internal data class HomeHeroLayout(
@@ -340,6 +342,7 @@ internal fun HomeHeroSection(
                         maxWidth = maxWidth,
                         viewportHeight = viewportHeight,
                         isTablet = baseLayout.isTablet,
+                        belowSectionHeight = mobileBelowSectionHeightHint,
                     ),
                 )
             } else {
@@ -355,6 +358,11 @@ internal fun HomeHeroSection(
             val artworkBaseScale = if (isCardStyle) 1f else HERO_BACKGROUND_SCALE
             val heroWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
             val heroHeightPx = with(LocalDensity.current) { layout.heroHeight.toPx() }
+            // Decode for the actual display, not the provider's original multi-megapixel file.
+            val artworkWidth = heroWidthPx.toInt().coerceIn(1, 2560)
+            val artworkHeight = heroHeightPx.toInt().coerceIn(1, 2560)
+            val logoWidth = (artworkWidth * 0.74f).toInt().coerceAtLeast(1)
+            val logoHeight = with(LocalDensity.current) { 96.dp.roundToPx() }
             val scrollOffsetPx by remember(listState, heroHeightPx) {
                 derivedStateOf {
                     when {
@@ -382,15 +390,16 @@ internal fun HomeHeroSection(
             LaunchedEffect(onActiveArtworkChange, activeArtworkUrl) {
                 onActiveArtworkChange?.invoke(activeArtworkUrl)
             }
-            if (onActiveArtworkChange != null && rememberDynamicArtworkBackgroundEnabled()) {
-                val heroArtworkUrls = remember(items, effectiveArtworkSource) {
-                    items.mapNotNull { item -> heroArtworkUrl(item, effectiveArtworkSource) }
+            if (!isHeroScrolledAway && onActiveArtworkChange != null && rememberDynamicArtworkBackgroundEnabled()) {
+                val heroArtworkUrls = remember(items, effectiveArtworkSource, visiblePages) {
+                    visiblePages.mapNotNull { heroArtworkUrl(items[it.itemIndex], effectiveArtworkSource) }
                 }
                 PrefetchArtworkDominantColors(heroArtworkUrls)
             }
 
             val platformContext = LocalPlatformContext.current
-            LaunchedEffect(pagerState.settledPage, items, effectiveArtworkSource) {
+            LaunchedEffect(pagerState.settledPage, items, effectiveArtworkSource, isHeroScrolledAway, logoWidth, logoHeight) {
+                if (isHeroScrolledAway) return@LaunchedEffect
                 val settled = pagerState.settledPage
                 val neighbours = listOf(settled + 1, settled - 1)
                     .filter { page -> page >= 0 && items.size > 1 }
@@ -398,16 +407,12 @@ internal fun HomeHeroSection(
                     .distinct()
                 val imageLoader = SingletonImageLoader.get(platformContext)
                 neighbours.forEach { item ->
-                    val resolved = resolveHeroArtwork(item, effectiveArtworkSource)
-                    listOfNotNull(resolved.primaryUrl, resolved.logoUrl)
-                        .forEach { url ->
-                            imageLoader.enqueue(
-                                ImageRequest.Builder(platformContext)
-                                    .data(url)
-                                    .size(Size.ORIGINAL)
-                                    .build(),
-                            )
-                        }
+                    // The pager already renders both neighboring posters with a fallback.
+                    // Enqueuing them again without that key bypassed the shared cache entry.
+                    val logo = resolveHeroArtwork(item, effectiveArtworkSource).logoUrl ?: return@forEach
+                    imageLoader.enqueue(
+                        ImageRequest.Builder(platformContext).data(logo).size(logoWidth, logoHeight).build(),
+                    )
                 }
                 neighbours.forEach { item ->
                     if (MetaDetailsRepository.peek(item.type, item.id) == null) {
@@ -504,13 +509,11 @@ internal fun HomeHeroSection(
                             key(effectiveArtworkSource, item.type, item.id, artworkUrl) {
                                 val backdropFocus = rememberBackdropFocusState(artworkUrl)
                                 val heroImageContext = LocalPlatformContext.current
-                                // Decode the hero artwork at its native resolution (no decode downscale),
-                                // and fall back to the original URL if the high-res rewrite is unavailable.
-                                val heroImageModel = remember(artworkUrl, heroImageContext) {
+                                val heroImageModel = remember(artworkUrl, heroImageContext, artworkWidth, artworkHeight) {
                                     val originalUrl = heroArtworkUrlUnscaled(item, effectiveArtworkSource)
                                     ImageRequest.Builder(heroImageContext)
                                         .data(artworkUrl)
-                                        .size(Size.ORIGINAL)
+                                        .size(artworkWidth, artworkHeight)
                                         .apply {
                                             if (!originalUrl.isNullOrBlank() && originalUrl != artworkUrl) {
                                                 memoryCacheKeyExtras(
@@ -700,10 +703,10 @@ internal fun HomeHeroSection(
                             val shouldOverlayTitle = !cardHasBakedInTitle
                             if (shouldOverlayTitle) {
                                 if (heroLogoUrl != null && !heroLogoFailed) {
-                                    val logoRequest = remember(heroLogoUrl, logoContext) {
+                                    val logoRequest = remember(heroLogoUrl, logoContext, logoWidth, logoHeight) {
                                         ImageRequest.Builder(logoContext)
                                             .data(heroLogoUrl)
-                                            .size(Size.ORIGINAL)
+                                            .size(logoWidth, logoHeight)
                                             .build()
                                     }
                                     Box(
@@ -1100,7 +1103,6 @@ internal fun HomeHeroReservedSpace(
     heroStyle: HomeHeroStyle = HomeHeroStyle.FULL_BLEED,
 ) {
     val isCardStyle = heroStyle == HomeHeroStyle.CARD
-    val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     BoxWithConstraints(
         modifier = modifier
@@ -1108,7 +1110,7 @@ internal fun HomeHeroReservedSpace(
             .then(
                 if (isCardStyle) {
                     Modifier.padding(
-                        top = statusBarTopPadding + HERO_CARD_TOP_PADDING,
+                        top = HERO_CARD_TOP_PADDING,
                         start = HERO_CARD_HORIZONTAL_PADDING,
                         end = HERO_CARD_HORIZONTAL_PADDING,
                     )
@@ -1134,6 +1136,7 @@ internal fun HomeHeroReservedSpace(
                 maxWidth = maxWidth,
                 viewportHeight = viewportHeight,
                 isTablet = baseLayout.isTablet,
+                belowSectionHeight = mobileBelowSectionHeightHint,
             )
         } else {
             baseLayout.heroHeight
@@ -1336,7 +1339,10 @@ private fun mobileHeroHeight(
     val isPortraitViewport = viewportHeightDp?.let { it >= maxWidthDp } != false
 
     if (isPortraitViewport) {
-        return (maxWidthDp * MOBILE_PORTRAIT_HERO_WIDTH_RATIO).dp
+        val normal = maxWidthDp * MOBILE_PORTRAIT_HERO_WIDTH_RATIO
+        if (viewportHeightDp == null || mobileBelowSectionHeightHintDp == null) return normal.dp
+        return (viewportHeightDp - mobileBelowSectionHeightHintDp)
+            .coerceIn(220f, MOBILE_HERO_MAX_HEIGHT_DP).dp
     }
 
     val viewportDrivenHeight = viewportHeightDp?.let { (it * MOBILE_HERO_VIEWPORT_RATIO).dp }

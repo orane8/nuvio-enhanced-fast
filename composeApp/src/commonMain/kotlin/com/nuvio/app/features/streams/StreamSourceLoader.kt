@@ -11,6 +11,7 @@ import com.nuvio.app.features.debrid.DebridSettings
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DebridStreamPresentation
 import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
+import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.PluginScraper
 import com.nuvio.app.features.plugins.PluginsUiState
@@ -116,22 +117,18 @@ internal object StreamSourceLoader {
         videoId: String,
         forceRefresh: Boolean,
     ): AddonStreamGroup {
-        val url = buildAddonResourceUrl(
-            manifestUrl = addon.manifest.transportUrl,
-            resource = "stream",
-            type = type,
-            id = videoId,
-        )
         val displayName = addon.addonName
-        InAppLogger.info(
-            "Streams/AddonFetch",
-            "Fetching streams addon=$displayName addonId=${addon.addonId} url=${InAppLogger.redactUrl(url)}",
-        )
+        InAppLogger.info("Streams/AddonFetch", "Fetching streams addon=$displayName")
         return runCatchingUnlessCancelled {
-            val payload = fetchAddonResponseText(
-                url = url,
-                forceRefresh = forceRefresh,
+            val url = buildAddonResourceUrl(
+                manifestUrl = addon.manifest.transportUrl,
+                resource = "stream",
+                type = type,
+                id = videoId,
             )
+            val payload = fetchStreamPayload(PlayerSettingsRepository.uiState.value.streamAutoPlayTimeoutSeconds) {
+                fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+            }
             StreamParser.parse(
                 payload = payload,
                 addonName = displayName,
@@ -149,13 +146,13 @@ internal object StreamSourceLoader {
                 )
             },
             onFailure = { err ->
-                InAppLogger.warn("Streams/AddonFetch", "Failed addon=$displayName error=${InAppLogger.throwableSummary(err)}")
+                InAppLogger.warn("Streams/AddonFetch", "Failed addon=$displayName error=${err::class.simpleName}")
                 AddonStreamGroup(
                     addonName = displayName,
                     addonId = addon.addonId,
                     streams = emptyList(),
                     isLoading = false,
-                    error = err.message,
+                    error = if (err is StreamProviderTimeout) STREAM_TIMEOUT_ERROR else "Stream request failed",
                 )
             },
         )

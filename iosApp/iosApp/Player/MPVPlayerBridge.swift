@@ -1090,19 +1090,24 @@ final class MPVPlayerViewController: UIViewController {
 
     private static let backgroundGraceInterval: TimeInterval = 10
     private var backgroundGraceWorkItem: DispatchWorkItem?
+    // Only the automatic grace-period pause can request a resume on foreground.
+    private var pausedByBackgroundGrace = false
 
     func beginBackgroundGracePeriod() {
         cancelBackgroundGracePeriod()
         setStringProperty("vid", "no")
         guard isPlayerPlaying else { return }
+        let generation = mpvGeneration
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.backgroundGraceWorkItem = nil
-            guard self.mpv != nil,
+            guard self.mpv != nil, self.mpvGeneration == generation,
+                  self.isPlayerPlaying, !self.isPlayerEnded,
                   UIApplication.shared.applicationState == .background,
                   self.pictureInPictureController?.keepsPlaybackAlive != true else { return }
             InAppLogBridge.shared.info(tag: "MPV/iOS", message: "Background grace period ended; pausing playback")
             self.pausePlayback()
+            self.pausedByBackgroundGrace = true
         }
         backgroundGraceWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.backgroundGraceInterval, execute: item)
@@ -1126,10 +1131,12 @@ final class MPVPlayerViewController: UIViewController {
         cancelBackgroundGracePeriod()
         resumeRenderingAfterDeviceLossIfPossible(reason: "enter-foreground")
         guard mpv != nil else { return }
+        let shouldResume = pausedByBackgroundGrace && !isPlayerEnded
+        pausedByBackgroundGrace = false
         let wasInPictureInPicture = pictureInPictureController?.enteredForeground() == true
         if wasInPictureInPicture { return }
         restoreBackgroundVideo()
-        playPlayback()
+        if shouldResume { playPlayback() }
     }
 
     @objc private func didBecomeActive() {
@@ -1247,6 +1254,7 @@ final class MPVPlayerViewController: UIViewController {
     }
 
     private func queueLoad(_ request: PendingLoadRequest) {
+        pausedByBackgroundGrace = false
         pendingLoadRequest = request
         attemptStartPendingLoad()
     }
@@ -1369,6 +1377,7 @@ final class MPVPlayerViewController: UIViewController {
     }
 
     func playPlayback() {
+        pausedByBackgroundGrace = false
         guard mpv != nil else { return }
         if !isEmbeddedPreviewMode {
             publishNowPlayingForPlaybackSession()
@@ -1384,6 +1393,7 @@ final class MPVPlayerViewController: UIViewController {
     }
 
     func pausePlayback() {
+        pausedByBackgroundGrace = false
         guard mpv != nil else { return }
         setFlag("pause", true)
         isPlayerPlaying = false
@@ -1395,9 +1405,9 @@ final class MPVPlayerViewController: UIViewController {
 
     func seekToMs(_ ms: Int64) {
         guard mpv != nil else { return }
-        let seconds = Double(ms) / 1000.0
+        let seconds = Double(max(0, ms)) / 1000.0
         if isRecoveringFromDeviceLoss { deviceLossResumeSeconds = max(0, seconds) }
-        command("seek", args: [String(format: "%.3f", seconds), "absolute"])
+        command("seek", args: [String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), seconds), "absolute+exact"])
     }
 
     func seekByMs(_ ms: Int64, exact: Bool = false) {
@@ -2964,6 +2974,7 @@ final class MPVPlayerViewController: UIViewController {
                         self.playbackStateGeneration &+= 1
                         self.invalidateMediaInfoCache()
                         self.isFileLoaded = true
+                        if let delay = self.lastSubtitleDelayMs { self.setSubtitleDelayMs(delay) }
                         let subtitles = self.startupSubtitles
                         self.startupSubtitles = []
                         subtitles.forEach { self.addSubtitle($0, mode: "auto") }

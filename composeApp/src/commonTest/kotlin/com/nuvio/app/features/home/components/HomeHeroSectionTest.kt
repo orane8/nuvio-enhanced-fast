@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home.components
 
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -78,5 +79,17 @@ class HomeHeroSectionTest {
 
         assertEquals(false, layout.isTablet)
         assertEquals(268f, layout.heroHeight.value, 0.001f)
+    }
+
+    @Test
+    fun portraitCardReservesSpaceForHeaderShelfAndDock() {
+        assertEquals(344.dp, cardHeroHeight(358.dp, 844.dp, false, 500.dp))
+        assertEquals(537.dp, cardHeroHeight(358.dp, 844.dp, false, null))
+        assertEquals(220.dp, cardHeroHeight(288.dp, 568.dp, false, 480.dp))
+    }
+
+    @Test
+    fun landscapeCardDoesNotUsePortraitReserve() {
+        assertEquals(cardHeroHeight(820.dp, 390.dp, false), cardHeroHeight(820.dp, 390.dp, false, 480.dp))
     }
 }

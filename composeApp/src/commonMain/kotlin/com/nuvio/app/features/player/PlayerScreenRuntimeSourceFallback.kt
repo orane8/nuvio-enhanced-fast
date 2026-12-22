@@ -149,7 +149,7 @@ private class BackupProber(private val failedUrl: String) {
     suspend fun firstLive(ranked: List<StreamItem>): StreamItem? {
         val fresh = ranked.filter { stream ->
             stream.probeableUrl().let { it != null && it != failedUrl && it !in checked.value }
-        }.take(BACKUP_PROBE_COUNT)
+        }.distinctBy { it.probeableUrl() }.take(BACKUP_PROBE_COUNT)
         return firstResponding(fresh) { stream ->
             val url = stream.probeableUrl().orEmpty()
             val resolved = StreamLinkProbe.resolve(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request))
@@ -176,10 +176,12 @@ private fun PlayerScreenRuntime.markActiveSourceTried(videoId: String) {
  */
 internal suspend fun PlayerScreenRuntime.switchToBackupIfSourceIsDead() {
     val settings = playerSettingsUiState
+    if (!settings.streamAutoPlayFallbackActive) return
     val stalledUrl = activeSourceUrl
     val videoId = activeVideoId ?: return
     val hopLimit = minOf(3, settings.streamAutoPlayFallbackMaxSources.coerceAtLeast(1))
-    fun stillStalled() = !initialLoadCompleted && errorMessage == null && activeSourceUrl == stalledUrl &&
+    fun stillStalled() = !initialLoadCompleted && errorMessage == null && activeVideoId == videoId && activeSourceUrl == stalledUrl &&
+        autoSelectedSourceUrl == stalledUrl && playerSettingsUiState.streamAutoPlayFallbackActive &&
         sourceFallbackJob?.isActive != true && usenetFallbackJob?.isActive != true
     if (!stillStalled() || stalledUrl != autoSelectedSourceUrl || !isRemoteHttpUrl(stalledUrl)) return
     if (isLiveTvPlayback || activeTorrentInfoHash != null || sourceFallbackAttempts >= hopLimit) return
@@ -189,7 +191,7 @@ internal suspend fun PlayerScreenRuntime.switchToBackupIfSourceIsDead() {
     markActiveSourceTried(videoId)
     val prober = BackupProber(stalledUrl)
     val backup = coroutineScope {
-        val sourceAnswers = async { StreamLinkProbe.resolve(stalledUrl, activeSourceHeaders, timeoutMs = STALLED_SOURCE_PROBE_MS) != null }
+        val sourceDead = async { StreamLinkProbe.definitelyDead(stalledUrl, activeSourceHeaders, STALLED_SOURCE_PROBE_MS) }
         val liveBackup = async {
             PlayerStreamsRepository.loadSources(
                 type = contentType ?: parentMetaType,
@@ -217,7 +219,7 @@ internal suspend fun PlayerScreenRuntime.switchToBackupIfSourceIsDead() {
                 null
             }
         }
-        if (sourceAnswers.await()) {
+        if (!sourceDead.await()) {
             liveBackup.cancel()
             null
         } else {
@@ -247,7 +249,8 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     if (!isIos && settings.autoSwitchPlaybackEngineOnError) return false
     if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
-    if (failedUrl.isBlank()) return false
+    if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl || !settings.streamAutoPlayFallbackActive) return false
+    if (isLiveTvPlayback) return false
     val hopLimit = minOf(3, settings.streamAutoPlayFallbackMaxSources.coerceAtLeast(1))
     if (sourceFallbackAttempts >= hopLimit) return false
     val videoId = activeVideoId ?: return false
@@ -260,6 +263,8 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     val episode = activeEpisodeNumber
     errorMessage = null
 
+    fun stillWaiting() = activeVideoId == videoId && activeSourceUrl == failedUrl &&
+        autoSelectedSourceUrl == failedUrl && !initialLoadCompleted && playerSettingsUiState.streamAutoPlayFallbackActive
     sourceFallbackJob = scope.launch {
         try {
             // Joins the shared source search, so results the stream screen already found are reused.
@@ -272,7 +277,6 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
             )
             val searchStarted = TimeSource.Monotonic.markNow()
             val prober = BackupProber(failedUrl)
-            val hopLimit = minOf(3, playerSettingsUiState.streamAutoPlayFallbackMaxSources.coerceAtLeast(1))
             while (sourceFallbackAttempts < hopLimit) {
                 val state = PlayerStreamsRepository.sourceState.value
                 val searchDone = state.emptyStateReason != null || (!state.isAnyLoading && state.groups.isNotEmpty())
@@ -285,10 +289,11 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     isEpisode = season != null,
                 )
                 val top = ranked.firstOrNull()
-                val searchOver = searchDone || searchStarted.elapsedNow().inWholeMilliseconds >= SOURCE_FALLBACK_SEARCH_MS
+                val remainingMs = SOURCE_FALLBACK_SEARCH_MS - searchStarted.elapsedNow().inWholeMilliseconds
+                val searchOver = searchDone || remainingMs <= 0L
                 val next = when {
                     top == null || top.probeableUrl() == null -> top
-                    else -> prober.firstLive(ranked)
+                    else -> withTimeoutOrNull(remainingMs) { prober.firstLive(ranked) }
                         ?: ranked.firstOrNull { it.probeableUrl() == null }
                         // Nothing answers. Some hosts refuse the check but still play, so the best
                         // one gets a single real try instead of a full wait on each dead link.
@@ -299,9 +304,10 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     delay(SOURCE_FALLBACK_POLL_INTERVAL_MS)
                     continue
                 }
+                if (!stillWaiting()) return@launch
                 next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
                 sourceFallbackAttempts++
-                sourceFallbackStatus = "Trying next source (${sourceFallbackAttempts + 1}/3)..."
+                sourceFallbackStatus = "Trying next source (${sourceFallbackAttempts + 1}/${hopLimit + 1})..."
 
                 val playable = if (next.needsUsenetPreparation) {
                     try {
@@ -318,6 +324,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                         else -> null
                     }
                 }
+                if (!stillWaiting()) return@launch
                 val url = playable?.playableDirectUrl
                 if (playable == null || url.isNullOrBlank() || url == failedUrl) {
                     log.d { "Fallback source from ${next.addonName} has no playable link, trying the next one" }
@@ -325,12 +332,19 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 }
                 log.i { "Source failed to start, falling back to ${playable.streamLabel} from ${playable.addonName}" }
                 playReplacementSource(playable, url, videoId)
-                sourceFallbackStatus = "Trying next source (${sourceFallbackAttempts + 1}/3)..."
+                sourceFallbackStatus = "Trying next source (${sourceFallbackAttempts + 1}/${hopLimit + 1})..."
                 return@launch
             }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            log.w { "Fallback failed: ${error::class.simpleName}" }
         } finally {
-            PlayerStreamsRepository.stopSourcesLoading()
+            if (activeVideoId == videoId && !showSourcesPanel && (activeSourceUrl == failedUrl || activeSourceUrl == autoSelectedSourceUrl)) {
+                PlayerStreamsRepository.stopSourcesLoading()
+            }
         }
+        if (!stillWaiting()) return@launch
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
         sourceFallbackStatus = null

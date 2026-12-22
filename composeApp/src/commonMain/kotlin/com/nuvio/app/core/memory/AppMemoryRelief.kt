@@ -21,7 +21,7 @@ object AppMemoryRelief {
         if (last != null && last.elapsedNow() < WARNING_RELIEF_INTERVAL) return
         lastWarningRelief = TimeSource.Monotonic.markNow()
         MetaDetailsRepository.trimCachedMetadata()
-        StreamSearchSessions.releaseIdleSessions()
+        StreamSearchSessions.releaseIdleSessions(underPressure = true)
         platformRelease?.invoke()
     }
 
