@@ -136,11 +136,13 @@ internal object StreamSearchSessions {
     fun releaseIdleSessions() {
         scope.launch {
             mutex.withLock {
-                val latest = sessions.keys.lastOrNull()
+                removeExpiredLocked()
                 val iterator = sessions.entries.iterator()
                 while (iterator.hasNext()) {
-                    val (key, session) = iterator.next()
-                    if (key != latest && session.completedAtMs != null) {
+                    val session = iterator.next().value
+                    // Finished searches stay reusable for the 15-minute TTL. Only drop
+                    // searches that never produced a reusable result.
+                    if (session.completedAtMs == null && session.progress.value.isComplete) {
                         iterator.remove()
                         session.cancel()
                     }
