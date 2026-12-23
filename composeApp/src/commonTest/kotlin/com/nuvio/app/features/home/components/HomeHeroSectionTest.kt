@@ -82,10 +82,16 @@ class HomeHeroSectionTest {
     }
 
     @Test
-    fun portraitCardKeepsFullPosterHeightOnShortAndTallPhones() {
-        assertEquals(537.dp, cardHeroHeight(358.dp, 844.dp, false))
-        assertEquals(537.dp, cardHeroHeight(358.dp, 700.dp, false))
-        assertEquals(432.dp, cardHeroHeight(288.dp, 568.dp, false))
+    fun portraitCardUsesMiddleGroundHeightOnIPhone13Pro() {
+        assertEquals(436.76f, cardHeroHeight(358.dp, 844.dp, false).value, 0.001f)
+        assertEquals(436.76f, cardHeroHeight(358.dp, null, false).value, 0.001f)
+    }
+
+    @Test
+    fun portraitCardCapsHeightOnShorterViewportsWith380DpMinimum() {
+        assertEquals(405f, cardHeroHeight(358.dp, 750.dp, false).value, 0.001f)
+        assertEquals(380.dp, cardHeroHeight(358.dp, 700.dp, false))
+        assertEquals(380.dp, cardHeroHeight(288.dp, 568.dp, false))
     }
 
     @Test

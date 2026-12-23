@@ -65,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -181,7 +182,9 @@ private object HomeHeroTrailerPlaybackPositionStore {
     }
 }
 
-internal const val TMDB_POSTER_HEIGHT_RATIO = 1.5f
+private const val CARD_PORTRAIT_HEIGHT_RATIO = 1.22f
+private const val CARD_PORTRAIT_MAX_VIEWPORT_FRACTION = 0.54f
+private val CARD_PORTRAIT_MIN_HEIGHT = 380.dp
 
 internal const val BACKDROP_HEIGHT_RATIO = 9f / 16f
 
@@ -208,7 +211,14 @@ internal fun cardHeroHeight(
         wideHeight
     }
 } else {
-    maxWidth * TMDB_POSTER_HEIGHT_RATIO
+    val preferredHeight = (maxWidth * CARD_PORTRAIT_HEIGHT_RATIO).coerceAtLeast(CARD_PORTRAIT_MIN_HEIGHT)
+    if (viewportHeight != null) {
+        val viewportLimit = (viewportHeight * CARD_PORTRAIT_MAX_VIEWPORT_FRACTION)
+            .coerceAtLeast(CARD_PORTRAIT_MIN_HEIGHT)
+        minOf(preferredHeight, viewportLimit)
+    } else {
+        preferredHeight
+    }
 }
 
 internal data class HomeHeroLayout(
@@ -503,7 +513,10 @@ internal fun HomeHeroSection(
                             val artworkUrl = heroArtworkUrl(item, effectiveArtworkSource)
                             val isCurrentLayer = layer.page == currentPage
                             key(effectiveArtworkSource, item.type, item.id, artworkUrl) {
-                                val backdropFocus = rememberBackdropFocusState(artworkUrl)
+                                // Portrait cards use fixed upward framing, so do not delay their
+                                // reveal or spend CPU analyzing a focus profile we never use.
+                                val usePortraitAlignment = isCardStyle && effectiveArtworkSource == HomeHeroArtworkSource.POSTER
+                                val backdropFocus = if (usePortraitAlignment) null else rememberBackdropFocusState(artworkUrl)
                                 val heroImageContext = LocalPlatformContext.current
                                 val heroImageModel = remember(artworkUrl, heroImageContext, artworkWidth, artworkHeight) {
                                     val originalUrl = heroArtworkUrlUnscaled(item, effectiveArtworkSource)
@@ -528,7 +541,7 @@ internal fun HomeHeroSection(
                                         .graphicsLayer {
                                             val offset = heroPageOffset(pagerState, layer.page)
                                             val visibility = (1f - abs(offset)).coerceIn(0f, 1f)
-                                            alpha = backdropFocus.revealAlpha * when {
+                                            alpha = (backdropFocus?.revealAlpha ?: 1f) * when {
                                                 isCurrentLayer -> visibility
                                                 visibility > 0f -> 1f
                                                 else -> 0f
@@ -540,16 +553,20 @@ internal fun HomeHeroSection(
                                             scaleY = artworkBaseScale *
                                                 if (isCardStyle) 1f else heroBackgroundScrollScale(scrollOffsetPx)
                                         },
-                                    alignment = backdropFocus.focusedAlignment(
-                                        if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
-                                    ),
+                                    alignment = if (backdropFocus == null) {
+                                        BiasAlignment(0f, -0.35f)
+                                    } else {
+                                        backdropFocus.focusedAlignment(
+                                            if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
+                                        )
+                                    },
                                     contentScale = ContentScale.Crop,
                                     onSuccess = { state ->
-                                        backdropFocus.onImageLoaded(state.result.image)
+                                        backdropFocus?.onImageLoaded(state.result.image)
                                         if (isCurrentLayer) currentOnArtworkSettled?.invoke()
                                     },
                                     onError = {
-                                        backdropFocus.onImageFailed()
+                                        backdropFocus?.onImageFailed()
                                         if (isCurrentLayer) currentOnArtworkSettled?.invoke()
                                     },
                                 )
