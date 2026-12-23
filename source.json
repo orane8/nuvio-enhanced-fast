@@ -17,6 +17,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.9.26",
+          "buildVersion": "190",
+          "date": "2026-12-23T05:54:34Z",
+          "localizedDescription": "Onyx 1.1.0-beta.9.26 (build 190).",
+          "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.26/onyx-1.1.0-beta.9.26-release.ipa",
+          "size": 109331683,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.0-beta.9.25",
           "buildVersion": "189",
           "date": "2026-12-22T23:51:28Z",
@@ -213,10 +222,10 @@
           "minOSVersion": "16.0"
         }
       ],
-      "version": "1.1.0-beta.9.25",
-      "versionDate": "2026-12-22T23:51:28Z",
-      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.25/onyx-1.1.0-beta.9.25-release.ipa",
-      "size": 109322353,
+      "version": "1.1.0-beta.9.26",
+      "versionDate": "2026-12-23T05:54:34Z",
+      "downloadURL": "https://github.com/orane8/nuvio-enhanced-fast/releases/download/v1.1.0-beta.9.26/onyx-1.1.0-beta.9.26-release.ipa",
+      "size": 109331683,
       "versionDescription": "Build 184: Fixed Details-page stream pre-warmer (Wi-Fi retry, redirects, instant first-stream Ready pill) and wired the Netflix-style Episode card Download icon directly to Onyx's episode download picker with live progress."
     }
   ],
