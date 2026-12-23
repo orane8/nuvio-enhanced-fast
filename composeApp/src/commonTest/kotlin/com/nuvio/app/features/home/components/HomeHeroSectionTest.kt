@@ -82,14 +82,14 @@ class HomeHeroSectionTest {
     }
 
     @Test
-    fun portraitCardReservesSpaceForHeaderShelfAndDock() {
-        assertEquals(344.dp, cardHeroHeight(358.dp, 844.dp, false, 500.dp))
-        assertEquals(537.dp, cardHeroHeight(358.dp, 844.dp, false, null))
-        assertEquals(220.dp, cardHeroHeight(288.dp, 568.dp, false, 480.dp))
+    fun portraitCardKeepsFullPosterHeightOnShortAndTallPhones() {
+        assertEquals(537.dp, cardHeroHeight(358.dp, 844.dp, false))
+        assertEquals(537.dp, cardHeroHeight(358.dp, 700.dp, false))
+        assertEquals(432.dp, cardHeroHeight(288.dp, 568.dp, false))
     }
 
     @Test
-    fun landscapeCardDoesNotUsePortraitReserve() {
-        assertEquals(cardHeroHeight(820.dp, 390.dp, false), cardHeroHeight(820.dp, 390.dp, false, 480.dp))
+    fun landscapeCardStaysWithinViewport() {
+        assertEquals(280.8f, cardHeroHeight(820.dp, 390.dp, false).value, 0.001f)
     }
 }

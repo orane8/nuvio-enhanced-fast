@@ -102,7 +102,6 @@ internal fun HomeSkeletonHero(
                 maxWidth = maxWidth,
                 viewportHeight = viewportHeight,
                 isTablet = layout.isTablet,
-                belowSectionHeight = mobileBelowSectionHeightHint,
             )
         } else {
             layout.heroHeight

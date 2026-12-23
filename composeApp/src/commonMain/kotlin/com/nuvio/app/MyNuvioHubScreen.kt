@@ -36,7 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.nuvio.app.features.profiles.parseHexColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,20 +94,43 @@ internal fun MyNuvioHubScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column {
-                    Text(
-                        text = "My Onyx",
-                        color = NetflixTokens.TextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    activeProfile?.name?.takeIf { it.isNotBlank() }?.let { profileName ->
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    activeProfile?.let { profile ->
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape).background(parseHexColor(profile.avatarColorHex)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (!profile.avatarUrl.isNullOrBlank()) {
+                                AsyncImage(model = profile.avatarUrl, contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            } else {
+                                Text(profile.name.take(1).uppercase(), fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = profileName,
-                            color = NetflixTokens.TextSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            text = "My Onyx",
+                            color = NetflixTokens.TextPrimary,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        activeProfile?.name?.takeIf { it.isNotBlank() }?.let { profileName ->
+                            Text(
+                                text = profileName,
+                                color = NetflixTokens.TextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 Row(
@@ -135,24 +162,30 @@ internal fun MyNuvioHubScreen(
                 }
             }
 
-            // Netflix-style 2-tab switcher with #E50914 red active bar
+            // Compact segmented navigation for the existing library, settings and updates.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xFF18181A))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 MyNuvioSegmentTab(
+                    modifier = Modifier.weight(1f),
                     label = "My List",
                     selected = activeSegment == 0,
                     onClick = { activeSegment = 0 },
                 )
                 MyNuvioSegmentTab(
+                    modifier = Modifier.weight(1f),
                     label = "Settings",
                     selected = activeSegment == 1,
                     onClick = { activeSegment = 1 },
                 )
                 MyNuvioSegmentTab(
+                    modifier = Modifier.weight(1f),
                     label = "Updates",
                     selected = activeSegment == 2,
                     onClick = { activeSegment = 2 },
@@ -250,11 +283,14 @@ private fun MyNuvioSegmentTab(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) Color(0xFF731923) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(top = 6.dp),
+            .padding(vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -263,13 +299,6 @@ private fun MyNuvioSegmentTab(
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        Box(
-            modifier = Modifier
-                .width(if (selected) 56.dp else 0.dp)
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(if (selected) NetflixTokens.Red else Color.Transparent),
-        )
+
     }
 }

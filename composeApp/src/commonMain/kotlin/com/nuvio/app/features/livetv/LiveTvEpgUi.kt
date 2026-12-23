@@ -101,7 +101,7 @@ fun LiveTvEpgProgressBar(
 ) {
     Box(
         modifier = modifier
-            .height(3.dp)
+            .height(4.dp)
             .clip(RoundedCornerShape(99.dp))
             .background(trackColor),
     ) {
@@ -156,6 +156,12 @@ internal fun LiveTvEpgNowNext(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Text(
+                text = liveTvEpgTimeRange(current),
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.colors.textMuted,
+                maxLines = 1,
+            )
             LiveTvEpgProgressBar(
                 progress = current.progressAt(nowMillis),
                 trackColor = tokens.colors.borderSubtle,

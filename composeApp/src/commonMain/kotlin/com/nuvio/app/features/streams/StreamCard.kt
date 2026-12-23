@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Shadow
 import com.nuvio.app.features.usenet.isLabelBadge
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_last_used
+import nuvio.composeapp.generated.resources.onyx_stream_recommended
 import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStreamHighlight = staticCompositionLocalOf<(StreamItem) -> String?> { { null } }
@@ -97,7 +98,11 @@ internal fun StreamCard(
             .fillMaxWidth()
             .heightIn(min = 68.dp)
             .clip(cardShape)
-            .background(if (isCurrent) Color(0xFF222222) else Color(0xFF1A1A1A))
+            .background(when {
+                isCurrent -> Color(0xFF222222)
+                isRecommended -> Color(0xFF2A1519)
+                else -> Color(0xFF1A1A1A)
+            })
             .then(
                 if (isCurrent || outlined || isRecommended) {
                     Modifier.border(
@@ -123,6 +128,16 @@ internal fun StreamCard(
     ) {
         val info = remember(stream) { SmartStreamQuality.read(stream) }
         Column(modifier = Modifier.weight(1f)) {
+            if (isRecommended && !isCurrent) {
+                Text(
+                    text = stringResource(Res.string.onyx_stream_recommended),
+                    color = Color(0xFFFF8790),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
             // Row 1: provider / addon title (left) and file size (right)
             Row(
                 modifier = Modifier.fillMaxWidth(),

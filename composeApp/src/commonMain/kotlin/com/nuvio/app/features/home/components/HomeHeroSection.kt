@@ -200,7 +200,6 @@ internal fun cardHeroHeight(
     maxWidth: Dp,
     viewportHeight: Dp?,
     isTablet: Boolean,
-    belowSectionHeight: Dp? = null,
 ): Dp = if (heroUsesWideArtwork(maxWidth, viewportHeight, isTablet)) {
     val wideHeight = maxWidth * BACKDROP_HEIGHT_RATIO
     if (viewportHeight != null) {
@@ -209,9 +208,7 @@ internal fun cardHeroHeight(
         wideHeight
     }
 } else {
-    val natural = maxWidth * TMDB_POSTER_HEIGHT_RATIO
-    if (viewportHeight == null || belowSectionHeight == null) natural
-    else minOf(natural, (viewportHeight - belowSectionHeight).coerceAtLeast(220.dp))
+    maxWidth * TMDB_POSTER_HEIGHT_RATIO
 }
 
 internal data class HomeHeroLayout(
@@ -342,7 +339,6 @@ internal fun HomeHeroSection(
                         maxWidth = maxWidth,
                         viewportHeight = viewportHeight,
                         isTablet = baseLayout.isTablet,
-                        belowSectionHeight = mobileBelowSectionHeightHint,
                     ),
                 )
             } else {
@@ -1136,7 +1132,6 @@ internal fun HomeHeroReservedSpace(
                 maxWidth = maxWidth,
                 viewportHeight = viewportHeight,
                 isTablet = baseLayout.isTablet,
-                belowSectionHeight = mobileBelowSectionHeightHint,
             )
         } else {
             baseLayout.heroHeight

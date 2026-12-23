@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onyx_stream_recommended">Recommended</string>
+    <string name="onyx_filter_all">All</string>
+    <string name="onyx_search_no_filtered_results">No results for this filter.</string>
+</resources>
