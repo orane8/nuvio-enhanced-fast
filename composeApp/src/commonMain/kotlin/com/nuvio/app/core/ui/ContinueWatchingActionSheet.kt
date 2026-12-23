@@ -34,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,14 +80,15 @@ fun NuvioContinueWatchingActionSheet(
                     Surface(
                         modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().appGlassBackdrop(tokens.shapes.dialog),
                         shape = tokens.shapes.dialog,
-                        color = tokens.colors.surfaceSheet,
+                        color = tokens.colors.surfaceSheet.copy(alpha = 0.96f).compositeOver(Color(0xFF101010)),
                         contentColor = tokens.colors.textPrimary,
                     ) {
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                             ContinueWatchingActions(item, showManualPlayOption, showDetailsOption,
                                 onOpenDetails, onStartFromBeginning, onPlayManually, onMarkWatched, onRemove) { action ->
-                                onDismiss()
+                                // Remove and Details read the selection that onDismiss clears.
                                 action()
+                                onDismiss()
                             }
                         }
                     }

@@ -223,6 +223,12 @@ private fun LazyListScope.downloadsRootContent(
     onOpenShow: (DownloadItem) -> Unit,
     onOpenActions: (DownloadItem) -> Unit,
 ) {
+    item(key = "downloads_device_storage_bar") {
+        DeviceStorageBar(
+            appDownloadsBytes = items.sumOf { it.sizeOnDiskBytes },
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
     if (items.isEmpty()) {
         item(key = "empty") {
             DownloadsEmptyState(
@@ -299,13 +305,6 @@ private fun LazyListScope.downloadsRootContent(
                 )
             }
         }
-    }
-
-    item(key = "downloads_device_storage_bar") {
-        DeviceStorageBar(
-            appDownloadsBytes = items.sumOf { it.downloadedBytes },
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-        )
     }
 }
 

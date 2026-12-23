@@ -29,6 +29,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.mutableIntStateOf
 import com.nuvio.app.core.ui.NuvioIconActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -83,6 +84,10 @@ import kotlinx.coroutines.flow.map
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_nav_search
+import nuvio.composeapp.generated.resources.media_movies
+import nuvio.composeapp.generated.resources.media_series
+import nuvio.composeapp.generated.resources.onyx_filter_all
+import nuvio.composeapp.generated.resources.onyx_search_no_filtered_results
 import nuvio.composeapp.generated.resources.home_empty_no_sources_title
 import nuvio.composeapp.generated.resources.search_empty_no_sources_message
 import nuvio.composeapp.generated.resources.compose_search_clear
@@ -144,6 +149,13 @@ fun SearchScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    var resultType by rememberSaveable { mutableStateOf("") }
+    val visibleResultSections = remember(uiState.sections, resultType) {
+        if (resultType.isEmpty()) uiState.sections else uiState.sections.mapNotNull { section ->
+            val matches = section.items.filter { it.type.equals(resultType, ignoreCase = true) }
+            section.copy(items = matches, availableItemCount = matches.size, hasMore = false).takeIf { matches.isNotEmpty() }
+        }
+    }
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
     val discoverInFocus by remember(query, listState) {
@@ -299,7 +311,7 @@ fun SearchScreen(
                     androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         NuvioInputField(
                             value = query,
-                            onValueChange = { query = it },
+                            onValueChange = { query = it; resultType = "" },
                             placeholder = stringResource(Res.string.compose_search_placeholder),
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                             shape = RoundedCornerShape(NuvioTokens.Radius.xl),
@@ -323,6 +335,21 @@ fun SearchScreen(
                     }
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
                     }
+                    }
+                    if (query.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(
+                                "" to stringResource(Res.string.onyx_filter_all),
+                                "movie" to stringResource(Res.string.media_movies),
+                                "series" to stringResource(Res.string.media_series),
+                            ).forEach { (type, label) ->
+                                FilterChip(selected = resultType == type,
+                                    onClick = { resultType = type }, label = { Text(label) })
+                            }
+                        }
                     }
                     if (query.isBlank()) {
                         DiscoverFilterRow(
@@ -424,9 +451,23 @@ fun SearchScreen(
                             }
                         }
 
+                        visibleResultSections.isEmpty() && uiState.isLoading -> {
+                            item(key = "search_filter_loading") {
+                                HomeSkeletonRow(modifier = Modifier.padding(horizontal = homeSectionPadding))
+                            }
+                        }
+                        visibleResultSections.isEmpty() -> {
+                            item {
+                                Text(
+                                    text = stringResource(Res.string.onyx_search_no_filtered_results),
+                                    modifier = Modifier.padding(horizontal = homeSectionPadding, vertical = 20.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         else -> {
                             items(
-                                items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },
+                                items = visibleResultSections.withDuplicateSafeLazyKeys { section -> section.key },
                                 key = { section -> section.lazyKey },
                             ) { keyedSection ->
                                 val section = keyedSection.value

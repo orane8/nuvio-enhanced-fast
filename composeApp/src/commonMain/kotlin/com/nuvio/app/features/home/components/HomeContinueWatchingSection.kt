@@ -752,9 +752,11 @@ private fun ContinueWatchingCard(
     } else {
         null
     }
-    val cardLabel = continueWatchingCardLabel(item)
+    val cardLabel = continueWatchingCardLabel(item) ?: item.title
     val playDiameter = (cardWidth * 0.36f).coerceIn(34.dp, 44.dp)
     val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
+    // Reserve the label within the existing card height, leaving the artwork unobstructed.
+    val metadataHeight = if (badgeText != null) 34.dp else 23.dp
 
     Column(
         modifier = Modifier
@@ -766,8 +768,8 @@ private fun ContinueWatchingCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(posterHeight)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .height(posterHeight - metadataHeight)
+                .background(Color(0xFF101010))
                 .posterCardClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -787,62 +789,12 @@ private fun ContinueWatchingCard(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
-                    contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
-                    // Provider badges are baked into the top of the image. Crop from the
-                    // bottom on portrait posters, keeping landscape fallbacks centered.
-                    alignment = if (imageUrl == item.poster?.trim()) Alignment.TopCenter else Alignment.Center,
+                    contentScale = ContentScale.Fit,
+                    // Fit the complete provider artwork, including badges and printed titles.
+                    alignment = Alignment.Center,
                 )
             }
             if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 20.dp))
-            if (cardLabel != null || badgeText != null) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(
-                            // Many posters print their title along the bottom edge, so the fade is
-                            // nearly solid behind the label to keep the two from running together.
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.38f to Color.Black.copy(alpha = 0.95f),
-                                1f to Color.Black,
-                            ),
-                        )
-                        .padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    if (badgeText != null) {
-                        Text(
-                            text = badgeText,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color(0xFFE50914))
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
-                                lineHeight = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (cardLabel != null) {
-                        Text(
-                            text = cardLabel,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 11.sp,
-                                lineHeight = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -859,17 +811,39 @@ private fun ContinueWatchingCard(
                     modifier = Modifier.size(playDiameter * 0.65f),
                 )
             }
-            if (item.progressFraction > 0f) {
-                NuvioProgressBar(
-                    progress = item.progressFraction,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 4.dp, end = 4.dp, bottom = 3.dp),
-                    height = 2.5.dp,
-                    trackColor = Color(0xFF4D4D4D),
-                    fillColor = Color(0xFFE50914),
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().height(metadataHeight)
+                .background(Color(0xFF101010))
+                .padding(horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (badgeText != null) {
+                Text(
+                    text = badgeText,
+                    color = Color(0xFFFF777C),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Text(
+                text = cardLabel,
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            NuvioProgressBar(
+                progress = if (item.progressFraction > 0f) item.progressFraction.coerceIn(0.025f, 1f) else 0f,
+                height = 3.dp,
+                trackColor = Color(0xFF555555),
+                fillColor = Color(0xFFE50914),
+            )
         }
         Row(
             modifier = Modifier

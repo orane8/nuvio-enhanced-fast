@@ -1004,7 +1004,7 @@ private fun EpisodeHorizontalCard(
     val episodeImage = rememberEpisodeImageState(video.thumbnail, fallbackImage)
     val imageUrl = episodeImage.url
     val visibleProgressEntry = progressEntry?.takeIf { it.progressFraction > 0f && !it.isEffectivelyCompleted }
-    val progressBarHeight = 3.dp
+    val progressBarHeight = 4.dp
     val progressBarContentSpacing = 6.dp
     val progressBarBottomSpacing = 8.dp
     val contentBottomPadding = if (visibleProgressEntry != null) {
@@ -1687,13 +1687,13 @@ private fun EpisodeListCard(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .fillMaxWidth()
-                                .height(3.dp)
-                                .background(Color.White.copy(alpha = 0.25f)),
+                                .height(4.dp)
+                                .background(Color.White.copy(alpha = 0.30f)),
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(entry.progressFraction.coerceIn(0f, 1f))
-                                    .height(3.dp)
+                                    .height(4.dp)
                                     .background(Color(0xFFE50914)),
                             )
                         }

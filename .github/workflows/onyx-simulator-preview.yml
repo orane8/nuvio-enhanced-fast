@@ -1,0 +1,90 @@
+name: Onyx simulator preview (no release)
+on:
+  push:
+    branches: ["preview/onyx-190"]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Set up isolated preview (no account data)
+        run: |
+          set -eu
+          mkdir -p ~/.gradle
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8' 'org.gradle.workers.max=1' 'org.gradle.parallel=false' 'kotlin.native.jvmArgs=-Xmx9216m' 'kotlin.native.disableCompilerDaemon=true' >> ~/.gradle/gradle.properties
+          printf '%s\n' 'NUVIO_SUPABASE_URL=https://example.invalid' 'NUVIO_SUPABASE_ANON_KEY=preview-only' > local.properties
+          cp scripts/onyx-preview/OnyxPreview.kt composeApp/src/iosMain/kotlin/com/nuvio/app/OnyxPreview.kt
+          mkdir -p composeApp/src/commonMain/composeResources/files
+          for name in poster poster2 poster3; do
+            base64 -D -i "scripts/onyx-preview/${name}.jpg.b64" -o "composeApp/src/commonMain/composeResources/files/onyx_preview_${name}.jpg"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("iosApp/iosApp/iOSApp.swift")
+          s=p.read_text()
+          old='''ContentView()
+                .preferredColorScheme(.dark)
+                .onOpenURL { url in
+                    AppUrlBridgeKt.handleAppUrl(url: url.absoluteString)
+                }'''
+          new='''OnyxSimulatorPreview()
+                .preferredColorScheme(.dark)'''
+          assert old in s
+          p.write_text(s.replace(old,new) + '''
+          struct OnyxSimulatorPreview: UIViewControllerRepresentable {
+              func makeUIViewController(context: Context) -> UIViewController {
+                  OnyxPreviewKt.OnyxPreviewViewController(screen: ProcessInfo.processInfo.environment["ONYX_PREVIEW_SCREEN"] ?? "home")
+              }
+              func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+          }
+          ''')
+          PY
+      - name: Prepare dependencies
+        run: ./scripts/prepare-ios-dependencies.sh
+      - name: Build actual Compose iOS simulator app
+        run: |
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/preview-ios ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- build
+      - name: Capture actual rendered screens
+        run: |
+          set -eu
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in reversed(list(d)) for x in d[k] if x["name"].startswith("iPhone")))' )"
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
+          app="$(find build/preview-ios/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' -type d | head -n 1)"
+          bundle="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+          xcrun simctl install "$device" "$app"
+          mkdir -p build/preview-captures
+          for screen in home cards menu details sources player guide live-tv my-onyx search downloads settings; do
+            xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
+            SIMCTL_CHILD_ONYX_PREVIEW_SCREEN="$screen" xcrun simctl launch "$device" "$bundle"
+            sleep 5
+            xcrun simctl io "$device" screenshot "build/preview-captures/${screen}.png"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: onyx-simulator-captures
+          path: build/preview-captures/
+          if-no-files-found: warn

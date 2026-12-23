@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -685,7 +687,9 @@ internal fun NetflixPlayerBottomActions(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                     Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.Black.copy(alpha = 0.34f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
                             .clickable(role = Role.Button) {
                                 onInteraction()
                                 item.onClick()

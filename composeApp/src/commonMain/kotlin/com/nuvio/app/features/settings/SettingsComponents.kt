@@ -323,7 +323,7 @@ internal fun SettingsClickableRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 16.dp else 12.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 
     Row(
@@ -357,7 +357,7 @@ internal fun SettingsNavigationRow(
 ) {
     val tokens = MaterialTheme.nuvio
     val iconSize = if (isTablet) 42.dp else 36.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 16.dp else 12.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 
     Row(
@@ -379,7 +379,7 @@ internal fun SettingsNavigationRow(
             if (icon != null || iconPainter != null) {
                 Surface(
                     modifier = Modifier.size(iconSize),
-                    color = tokens.colors.accent.copy(alpha = tokens.opacity.pressed),
+                    color = tokens.colors.accent.copy(alpha = 0.16f),
                     shape = tokens.shapes.compactCard,
                 ) {
                     Row(

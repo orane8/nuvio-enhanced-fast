@@ -123,7 +123,7 @@ fun DetailActionButtons(
     netflixPhoneIcons: Boolean = false,
 ) {
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
-    val buttonHeight = if (isTablet) 52.dp else 46.dp
+    val buttonHeight = if (isTablet) 52.dp else 50.dp
     val iconButtonSize = buttonHeight
     val playShape = RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius)
     val hapticFeedback = LocalHapticFeedback.current
