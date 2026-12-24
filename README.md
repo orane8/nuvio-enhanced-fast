@@ -1,60 +1,62 @@
 <div align="center">
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+  <img src="./iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png" alt="Onyx app icon" width="120" />
 
-  <h1>Nuvio Enhanced</h1>
+  <h1>Onyx</h1>
 
   <p>
-    An unofficial fork of <a href="https://github.com/NuvioMedia/NuvioMobile">Nuvio Mobile</a> that keeps pace with
-    upstream and adds the features and platform polish on top of it.
+    An open-source, performance-focused, unofficial fork of
+    <a href="https://github.com/luqmanfadlli/NuvioMobile-Enhanced">Nuvio Enhanced</a>,
+    which is based on <a href="https://github.com/NuvioMedia/NuvioMobile">Nuvio Mobile</a>.
     <br /><br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
+    Onyx focuses on faster playback startup, smoother navigation, and a refined
+    mobile interface. Bring your own authorized media sources.
   </p>
 
   <p>
-    <a href="https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/latest">Releases</a> ·
-    <a href="https://github.com/NuvioMedia/NuvioMobile">Upstream project</a> ·
-    <a href="https://nuvio.tv">nuvio.tv</a> ·
-    <a href="https://nuvio.tv/support">Support Nuvio</a>
+    <a href="https://github.com/orane8/nuvio-enhanced-fast/releases">Onyx releases</a> ·
+    <a href="https://github.com/orane8/nuvio-enhanced-fast/blob/main/source.json">Update feed</a> ·
+    <a href="https://github.com/orane8/nuvio-enhanced-fast/issues">Report an issue</a> ·
+    <a href="#credits">Upstream credits</a>
   </p>
 
 </div>
 
-> **Unofficial.** This fork is not affiliated with or supported by the Nuvio team. Please report bugs you find here to
-> **this** repository, not upstream — unless you can reproduce them on an official build too.
+> **Unofficial project.** Onyx is maintained independently by orane8. It is not affiliated with or supported by the Nuvio or Nuvio Enhanced teams. Please report Onyx-specific issues to this repository.
 
----
+## Onyx highlights
+
+- Performance-focused iOS builds with playback-startup and interface refinements.
+- Netflix-inspired player controls, a cleaner Details screen, and custom Onyx branding.
+- An update feed that tracks published Onyx iOS builds.
+
+See [release notes](https://github.com/orane8/nuvio-enhanced-fast/releases) for build-specific changes and known limitations.
 
 ## Install
 
-### iOS — AltStore / SideStore
+### iOS — AltStore / SideStore / Feather
 
-Add this source, then install **Nuvio Enhanced** from it:
+Onyx publishes unsigned IPA builds for iOS 16.0 and later. Use your own signing setup.
 
-```
-https://github.com/luqmanfadlli/NuvioMobile-Enhanced/raw/refs/heads/enhanced/store.json
-```
-or grab the IPA from [the latest release](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/latest).
-
-#### Beta builds
-
-Pre-release builds have their own source. Add it instead of the stable one if you want to try new features early:
+Add the **Onyx** update source to your compatible sideloading app:
 
 ```
-https://github.com/luqmanfadlli/NuvioMobile-Enhanced/raw/refs/heads/enhanced/store-beta.json
+https://raw.githubusercontent.com/orane8/nuvio-enhanced-fast/main/source.json
 ```
 
-Both sources install the same app, so use only one of them on a device. Beta IPAs are also attached to the [pre-releases](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases).
+Alternatively, choose a build from [Onyx releases](https://github.com/orane8/nuvio-enhanced-fast/releases) and download its IPA. Current development builds may be marked as pre-releases; use the full releases page rather than GitHub's "Latest" shortcut.
+
+The original Nuvio Enhanced feeds are separate and install upstream builds, not Onyx.
 
 ### Android
 
-Grab the APK from [the latest release](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/latest). Beta APKs are on the [pre-releases](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases).
+Onyx's current published builds are focused on iOS. An Android APK is not included with the current iOS release. Check [Onyx releases](https://github.com/orane8/nuvio-enhanced-fast/releases) for any future Android artifacts.
 
 ---
 
-## What Enhanced adds
+## Features inherited from Nuvio Enhanced
 
-Everything below is added on top of upstream Nuvio Mobile. Features that upstream has since adopted are dropped from this list.
+The following reference describes features contributed by Nuvio Enhanced on top of the original Nuvio Mobile project. Platform availability and defaults may vary by Onyx build; consult the Onyx release notes for changes specific to this fork.
 
 ### Home
 
@@ -246,10 +248,12 @@ Upstream Nuvio has no Live TV. This fork adds the whole feature.
 
 ## Build from source
 
+The following build commands are inherited from the Nuvio Enhanced project. Toolchain and signing requirements may vary by build.
+
 ```bash
-git clone https://github.com/luqmanfadlli/NuvioMobile-Enhanced.git
-cd NuvioMobile-Enhanced
-git checkout enhanced
+git clone https://github.com/orane8/nuvio-enhanced-fast.git
+cd nuvio-enhanced-fast
+git checkout main
 ```
 
 ### Android
@@ -278,7 +282,7 @@ env NUVIO_IOS_DISTRIBUTION=full xcodebuild \
 
 ## Staying in sync
 
-This fork tracks `upstream/cmp-rewrite` and merges upstream releases as they land. If you are working on the fork:
+Nuvio Enhanced's original upstream synchronization instructions are retained below for reference. Review upstream changes before merging them into Onyx:
 
 ```bash
 git remote add upstream https://github.com/NuvioMedia/NuvioMobile.git
@@ -290,8 +294,11 @@ git merge upstream/cmp-rewrite
 
 ## Credits
 
-Nuvio is built by [NuvioMedia](https://github.com/NuvioMedia) — all credit for the app itself belongs to them and its
-contributors. This repository only adds to their work. If you enjoy Nuvio, [support the upstream project](https://nuvio.tv/support).
+- **Nuvio Mobile:** [NuvioMedia](https://github.com/NuvioMedia/NuvioMobile) and its contributors created the original app. [Support Nuvio](https://nuvio.tv/support).
+- **Nuvio Enhanced:** [luqmanfadlli and contributors](https://github.com/luqmanfadlli/NuvioMobile-Enhanced) developed the Enhanced fork and its inherited features.
+- **Onyx:** [orane8](https://github.com/orane8) maintains this independent fork, with its own performance, UI and packaging changes.
+
+Thank you to both upstream projects and their contributors.
 
 ## License
 
