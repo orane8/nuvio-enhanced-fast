@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.DnsProvider
+import com.nuvio.app.core.performance.OnyxPerformance
+import com.nuvio.app.features.player.PlaybackMemoryInfo
 import com.nuvio.app.core.network.DnsSettingsRepository
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
@@ -91,6 +93,20 @@ internal fun LazyListScope.advancedSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
                 )
+            }
+        }
+    }
+    item {
+        val stats by OnyxPerformance.stats.collectAsStateWithLifecycle()
+        SettingsSection(title = "Onyx Performance", isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                Text("Startup preload: " + (stats.startupPreloadMs?.let { "${it} ms" } ?: "Not measured"))
+                Text("Last engine startup: " + (stats.lastPlaybackStartMs?.let { "${it} ms" } ?: "Not measured"))
+                Text("Successful starts: ${stats.successfulStarts} · failed starts: ${stats.failedStarts}")
+                Text("Source switches: ${stats.recoveries} · memory warnings: ${stats.memoryWarnings}")
+                Text("Device memory: ${PlaybackMemoryInfo.deviceMemoryMb()} MB")
+                Text("Artwork prefetch: adaptive")
+                Text("Session only · no URLs or watch history stored", style = MaterialTheme.typography.bodySmall)
             }
         }
     }

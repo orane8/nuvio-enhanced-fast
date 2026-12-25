@@ -5,6 +5,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class AppUrlBridgeTest {
+    @Test
+    fun parsesContinueWatchingLink() {
+        assertEquals(
+            AppDeepLink.ContinueWatching("tt123:1:2", "tt123"),
+            parseAppDeepLink(buildContinueWatchingDeepLinkUrl("tt123:1:2", "tt123")),
+        )
+        assertEquals(AppDeepLink.ContinueWatching(null, null), parseAppDeepLink("nuvio://continue"))
+    }
+
 
     @Test
     fun `parses party invites from the app and the website`() {

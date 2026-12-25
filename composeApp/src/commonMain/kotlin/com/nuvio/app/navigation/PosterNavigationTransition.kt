@@ -29,6 +29,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import com.nuvio.app.core.ui.PosterOpenMotion
+import com.nuvio.app.core.performance.OnyxPerformance
 
 internal fun posterNavigationEntry(
     key: NavKey,
@@ -77,7 +78,7 @@ private fun PosterNavigationEntry(
                     val radius = PosterOpenMotion.blurRadiusForSigma(
                         PosterOpenMotion.backgroundBlurSigmaDp(request.elapsedMillis).dp.toPx(),
                     )
-                    renderEffect = if (alpha > 0f && radius > 0.1f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                    renderEffect = if (!OnyxPerformance.underMemoryPressure() && alpha > 0f && radius > 0.1f) BlurEffect(radius, radius, TileMode.Clamp) else null
                 } else if (incoming && size.width > 0f && size.height > 0f) {
                     val end = request.viewportBounds
                     val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, end, request.elapsedMillis)

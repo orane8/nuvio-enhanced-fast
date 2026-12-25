@@ -1,6 +1,7 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
@@ -32,21 +33,22 @@ fun Modifier.onyxPressScale(
 ): Modifier {
     var pressed by remember { mutableStateOf(false) }
     val reduceMotion = rememberOnyxReduceMotion()
+    val dragSlop = with(LocalDensity.current) { 8f * density }
     val scale by animateFloatAsState(
         targetValue = if (enabled && pressed && !reduceMotion) targetScale else 1f,
         animationSpec = if (reduceMotion) {
             snap()
         } else {
             spring(
-                dampingRatio = 0.72f,
-                stiffness = Spring.StiffnessMediumLow,
+                dampingRatio = 0.83f,
+                stiffness = Spring.StiffnessMedium,
             )
         },
         label = "onyxPressScale",
     )
     if (!enabled || reduceMotion) return this
     return this
-        .pointerInput(Unit) {
+        .pointerInput(dragSlop) {
             awaitPointerEventScope {
                 while (true) {
                     val down = awaitPointerEvent(PointerEventPass.Initial)
@@ -62,7 +64,7 @@ fun Modifier.onyxPressScale(
                             break
                         }
                         val delta = change.position - origin
-                        if (abs(delta.x) > 12f || abs(delta.y) > 12f) {
+                        if (abs(delta.x) > dragSlop || abs(delta.y) > dragSlop) {
                             cancelled = true
                             break
                         }

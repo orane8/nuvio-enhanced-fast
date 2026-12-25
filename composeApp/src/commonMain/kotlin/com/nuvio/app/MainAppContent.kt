@@ -995,6 +995,7 @@ internal fun MainAppContent(
                         AppDeepLinkRepository.markConsumed(deepLink)
                     }
 
+                    is AppDeepLink.ContinueWatching -> Unit // handled after playback callbacks are defined
                     null -> Unit
                 }
             }
@@ -1673,6 +1674,24 @@ internal fun MainAppContent(
                     manualSelection = manualSelection,
                     startFromBeginning = startFromBeginning,
                 )
+            }
+        }
+
+        LaunchedEffect(navController, activeProfileIndex, ownsAppRuntime) {
+            if (!ownsAppRuntime) return@LaunchedEffect
+            AppDeepLinkRepository.pendingDeepLink.collectLatest { link ->
+                if (link !is AppDeepLink.ContinueWatching) return@collectLatest
+                appGateController?.appReady?.first { it }
+                activateTab(AppScreenTab.Home)
+                val items = WatchProgressRepository.continueWatching()
+                val target = if (link.videoId == null && link.parentId == null) null
+                    else items.firstOrNull { it.videoId == link.videoId && it.parentMetaId == link.parentId }
+                AppDeepLinkRepository.markConsumed(link)
+                // Only resume content still present in the active profile, never a stale widget entry.
+                target?.toContinueWatchingItem()?.let { item ->
+                    if (canPlayContinueWatching(item)) openContinueWatching(item, false, false)
+                    else navController.navigate(item.toContinueWatchingDetailRoute())
+                }
             }
         }
 

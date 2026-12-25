@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.performance.OnyxPerformance
+
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
@@ -56,6 +58,12 @@ internal fun PlayerScreenRuntime.updatePlaybackSnapshot(
     }
     playbackSnapshotKey = playbackKey
     playbackSnapshotMark = TimeSource.Monotonic.markNow()
+    if (!playerSettingsUiState.privateViewingEnabled && !onyxSourceStartReported && reported.isPlaying && !reported.isLoading) {
+        onyxSourceStartMark?.let { mark ->
+            onyxSourceStartReported = true
+            OnyxPerformance.sourceResult(activeProviderAddonId, mark.elapsedNow().inWholeMilliseconds)
+        }
+    }
     val targetPositionMs = scrubbingPositionMs ?: return true
     if (!isScrubbingTimeline && (
             !snapshot.isLoading || snapshot.isEnded ||
