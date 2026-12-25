@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -95,13 +97,14 @@ internal val ContinueWatchingNewSeasonBadgeColor = Color(0xFFB45309)
 internal val ContinueWatchingPremiereBadgeColor = Color(0xFF7C3AED)
 private const val ContinueWatchingLandscapeCardScale = 1.2f
 
-// Keep the existing shelf width and spacing. The hero reserve uses these same dimensions.
+// Keep the shelf width and spacing; give full poster artwork a dedicated, stable area.
 private const val ContinueWatchingPortraitWidthScale = 0.87f
-private const val ContinueWatchingPortraitPosterRatio = 1.28f
+private const val ContinueWatchingPortraitPosterRatio = 1.42f
+private val ContinueWatchingPortraitMetadataHeight = 38.dp
 private val ContinueWatchingPortraitFooterHeight = 36.dp
 private val ContinueWatchingPortraitItemGap = 8.dp
-private val ContinueWatchingPortraitCornerRadius = 6.dp
-private val ContinueWatchingPortraitStripColor = Color(0xFF1A1A1A)
+private val ContinueWatchingPortraitCornerRadius = 8.dp
+private val ContinueWatchingPortraitStripColor = Color(0xFF141414)
 
 private fun continueWatchingPortraitCardWidth(basePosterWidthDp: Int): Dp =
     (basePosterWidthDp * ContinueWatchingPortraitWidthScale).dp
@@ -110,7 +113,8 @@ private fun continueWatchingPortraitPosterHeight(basePosterWidthDp: Int): Dp =
     continueWatchingPortraitCardWidth(basePosterWidthDp) * ContinueWatchingPortraitPosterRatio
 
 private fun continueWatchingPortraitCardHeight(basePosterWidthDp: Int): Dp =
-    continueWatchingPortraitPosterHeight(basePosterWidthDp) + ContinueWatchingPortraitFooterHeight
+    continueWatchingPortraitPosterHeight(basePosterWidthDp) + ContinueWatchingPortraitMetadataHeight +
+        ContinueWatchingPortraitFooterHeight
 
 internal val HomeContinueWatchingSectionBottomPadding = 12.dp
 
@@ -753,23 +757,22 @@ private fun ContinueWatchingCard(
         null
     }
     val cardLabel = continueWatchingCardLabel(item) ?: item.title
-    val playDiameter = (cardWidth * 0.36f).coerceIn(34.dp, 44.dp)
+    val playDiameter = (cardWidth * 0.32f).coerceIn(30.dp, 38.dp)
     val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
-    // Reserve the label within the existing card height, leaving the artwork unobstructed.
-    val metadataHeight = if (badgeText != null) 34.dp else 23.dp
 
     Column(
         modifier = Modifier
             .width(cardWidth)
             .onyxPressScale(enabled = onClick != null || onLongClick != null)
             .clip(cardShape)
-            .background(ContinueWatchingPortraitStripColor),
+            .background(ContinueWatchingPortraitStripColor)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(posterHeight - metadataHeight)
-                .background(Color(0xFF101010))
+                .height(posterHeight)
+                .background(ContinueWatchingPortraitStripColor)
                 .posterCardClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -800,8 +803,8 @@ private fun ContinueWatchingCard(
                     .align(Alignment.Center)
                     .size(playDiameter)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .border(1.dp, Color.White, CircleShape),
+                    .background(Color.Black.copy(alpha = 0.46f))
+                    .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -813,9 +816,10 @@ private fun ContinueWatchingCard(
             }
         }
         Column(
-            modifier = Modifier.fillMaxWidth().height(metadataHeight)
-                .background(Color(0xFF101010))
-                .padding(horizontal = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ContinueWatchingPortraitMetadataHeight)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -823,8 +827,9 @@ private fun ContinueWatchingCard(
                 Text(
                     text = badgeText,
                     color = Color(0xFFFF777C),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
-                    maxLines = 1,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 11.sp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -832,17 +837,18 @@ private fun ContinueWatchingCard(
                 text = cardLabel,
                 color = Color.White,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             NuvioProgressBar(
                 progress = if (item.progressFraction > 0f) item.progressFraction.coerceIn(0.025f, 1f) else 0f,
+                modifier = Modifier.fillMaxWidth(),
                 height = 3.dp,
-                trackColor = Color(0xFF555555),
-                fillColor = Color(0xFFE50914),
+                trackColor = Color.White.copy(alpha = 0.18f),
+                fillColor = NetflixTokens.Red,
             )
         }
         Row(
@@ -883,8 +889,8 @@ private fun ContinueWatchingStripAction(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
-            modifier = Modifier.size(20.dp),
+            tint = Color.White.copy(alpha = 0.82f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
