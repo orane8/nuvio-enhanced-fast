@@ -1,0 +1,170 @@
+name: Onyx cloud Mac development benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [onyx-mac-benchmark]
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    name: Benchmark full Debug IPA
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+      IOS_CONFIGURATION: Debug
+      KOTLIN_DAEMON_JVMARGS: -Xmx1024M
+      NUVIO_GRADLE_JVMARGS: -Xmx2048M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M -XX:+UseG1GC
+      NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx9216M -XX:+UseG1GC
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Cache Kotlin Native
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Verify Apple toolchain
+        run: |
+          ls /Applications | grep -i xcode || true
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Verify no iOS 27.1-only APIs remain in Swift sources
+        run: |
+          set -euo pipefail
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: ${sdk}"
+          if grep -rnE 'reservedRegions|verticalBarEdge|UIHingeInteraction|toolbarVerticalBehavior|systemTraitsAffectingVerticalBarEdge|#available\(iOS 27' iosApp --include='*.swift' --include='*.m' --include='*.h'; then
+            echo "iOS 27.1-only API references remain; they do not compile with the Xcode 26 SDK." >&2
+            exit 1
+          fi
+          echo "No iOS 27.1-only API references found."
+          xcrun swiftc -frontend -parse iosApp/iosApp/ContentView.swift
+
+      - name: Constrain Gradle memory for the hosted runner
+        run: |
+          gradle_user_home="${GRADLE_USER_HOME:-${HOME}/.gradle}"
+          mkdir -p "${gradle_user_home}"
+          {
+            echo "org.gradle.jvmargs=${NUVIO_GRADLE_JVMARGS}"
+            echo "kotlin.daemon.jvmargs=${KOTLIN_DAEMON_JVMARGS}"
+            echo "kotlin.native.jvmArgs=${NUVIO_KOTLIN_NATIVE_JVMARGS}"
+            echo "org.gradle.parallel=false"
+            echo "org.gradle.workers.max=1"
+            echo "kotlin.native.disableCompilerDaemon=true"
+            echo "nuvio.ios.releaseDisablePhases=DevirtualizationAnalysis,Devirtualization,RemoveRedundantCallsToStaticInitializersPhase"
+          } >> "${gradle_user_home}/gradle.properties"
+          cat "${gradle_user_home}/gradle.properties"
+
+      - name: Configure runtime properties
+        env:
+          LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${LOCAL_PROPERTIES_BASE64}" ]]; then
+            echo "LOCAL_PROPERTIES_BASE64 secret is not set." >&2
+            exit 1
+          fi
+          printf '%s' "${LOCAL_PROPERTIES_BASE64}" | base64 --decode > local.properties
+          sed -i '' -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
+          for property_name in NUVIO_SUPABASE_URL NUVIO_SUPABASE_ANON_KEY; do
+            if ! grep -Eq "^${property_name}=.+" local.properties; then
+              echo "Missing or empty property: ${property_name}" >&2
+              exit 1
+            fi
+          done
+          echo "local.properties decoded; NUVIO_SUPABASE_URL and NUVIO_SUPABASE_ANON_KEY are non-empty."
+          echo "Property names present:"
+          sed -nE 's/^[[:space:]]*([A-Za-z0-9_.]+)[[:space:]]*=.*/  \1/p' local.properties
+
+      - name: Start benchmark
+        run: |
+          mkdir -p benchmark
+          printf 'Phase\tSeconds\n' > benchmark/timings.tsv
+          sw_vers > benchmark/machine.txt
+          uname -m >> benchmark/machine.txt
+          xcodebuild -version >> benchmark/machine.txt
+          sysctl -n hw.ncpu >> benchmark/machine.txt
+          sysctl -n hw.memsize >> benchmark/machine.txt
+
+      - name: Prepare iOS dependencies
+        run: |
+          start=$(date +%s)
+          ./scripts/prepare-ios-dependencies.sh
+          printf 'Prepare dependencies\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+
+      - name: Clean compile and package full Debug IPA
+        timeout-minutes: 28
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          ./scripts/build-ios-ipa.sh
+          printf 'First build plus packaging\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+          ipa="$(ls build/ios-ipa/*.ipa | head -n1)"
+          unzip -tq "$ipa"
+          cp "$ipa" benchmark/Onyx-Debug-Benchmark.ipa
+          shasum -a 256 benchmark/Onyx-Debug-Benchmark.ipa > benchmark/ipa.sha256
+
+      - name: Upload benchmark IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: Onyx-Debug-Benchmark
+          path: |
+            benchmark/Onyx-Debug-Benchmark.ipa
+            benchmark/ipa.sha256
+            benchmark/timings.tsv
+            benchmark/machine.txt
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Warm unchanged rebuild
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          ./scripts/build-ios-ipa.sh
+          printf 'Warm build plus packaging\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+
+      - name: Timing summary
+        if: always()
+        run: |
+          if [ -f benchmark/timings.tsv ]; then cat benchmark/timings.tsv | tee -a "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload timing report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Onyx-Benchmark-Timings
+          path: |
+            benchmark/timings.tsv
+            benchmark/machine.txt
+          retention-days: 3
+          if-no-files-found: warn
+
