@@ -1225,13 +1225,13 @@ fun HomeScreen(
           val netflixAmbientBrush = remember(netflixAmbientBase) {
               Brush.verticalGradient(
                   colorStops = arrayOf(
-                      0.00f to netflixAmbientBase.copy(alpha = 0.55f),
-                      0.18f to netflixAmbientBase.copy(alpha = 0.48f),
-                      0.34f to netflixAmbientBase.copy(alpha = 0.37f),
-                      0.50f to netflixAmbientBase.copy(alpha = 0.26f),
-                      0.64f to netflixAmbientBase.copy(alpha = 0.16f),
-                      0.76f to netflixAmbientBase.copy(alpha = 0.09f),
-                      0.88f to netflixAmbientBase.copy(alpha = 0.035f),
+                      0.00f to netflixAmbientBase.copy(alpha = 0.34f),
+                      0.18f to netflixAmbientBase.copy(alpha = 0.29f),
+                      0.34f to netflixAmbientBase.copy(alpha = 0.21f),
+                      0.50f to netflixAmbientBase.copy(alpha = 0.14f),
+                      0.64f to netflixAmbientBase.copy(alpha = 0.08f),
+                      0.76f to netflixAmbientBase.copy(alpha = 0.04f),
+                      0.88f to netflixAmbientBase.copy(alpha = 0.015f),
                       1.00f to Color.Transparent,
                   ),
               )

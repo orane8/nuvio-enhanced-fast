@@ -2,6 +2,10 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -13,7 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.DnsProvider
 import com.nuvio.app.core.performance.OnyxPerformance
@@ -98,15 +106,32 @@ internal fun LazyListScope.advancedSettingsContent(
     }
     item {
         val stats by OnyxPerformance.stats.collectAsStateWithLifecycle()
-        SettingsSection(title = "Onyx Performance", isTablet = isTablet) {
+        SettingsSection(title = "ONYX PERFORMANCE", isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
-                Text("Startup preload: " + (stats.startupPreloadMs?.let { "${it} ms" } ?: "Not measured"))
-                Text("Last engine startup: " + (stats.lastPlaybackStartMs?.let { "${it} ms" } ?: "Not measured"))
-                Text("Successful starts: ${stats.successfulStarts} · failed starts: ${stats.failedStarts}")
-                Text("Source switches: ${stats.recoveries} · memory warnings: ${stats.memoryWarnings}")
-                Text("Device memory: ${PlaybackMemoryInfo.deviceMemoryMb()} MB")
-                Text("Artwork prefetch: adaptive")
-                Text("Session only · no URLs or watch history stored", style = MaterialTheme.typography.bodySmall)
+                val tokens = MaterialTheme.nuvio
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PerformanceMetricRow("Startup preload", stats.startupPreloadMs?.let { "${it} ms" } ?: "Not recorded")
+                    PerformanceMetricRow("Playback startup", stats.lastPlaybackStartMs?.let { "${it} ms" } ?: "Not recorded")
+                    HorizontalDivider(color = tokens.colors.borderSubtle, thickness = tokens.borders.hairline)
+                    PerformanceMetricRow("Successful starts", stats.successfulStarts.toString())
+                    PerformanceMetricRow("Failed starts", stats.failedStarts.toString())
+                    PerformanceMetricRow("Source switches", stats.recoveries.toString())
+                    PerformanceMetricRow("Memory warnings", stats.memoryWarnings.toString())
+                    HorizontalDivider(color = tokens.colors.borderSubtle, thickness = tokens.borders.hairline)
+                    PerformanceMetricRow("Device RAM", "${PlaybackMemoryInfo.deviceMemoryMb()} MB")
+                    PerformanceMetricRow("Artwork prefetch", "Adaptive")
+                    Text(
+                        text = "Current session only. No URLs or watch history stored.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textMuted,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
         }
     }
@@ -246,6 +271,31 @@ internal fun LazyListScope.advancedSettingsContent(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PerformanceMetricRow(label: String, value: String) {
+    val tokens = MaterialTheme.nuvio
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1.2f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.colors.textMuted,
+        )
+        Text(
+            text = value,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (value == "Not recorded") tokens.colors.textMuted else tokens.colors.textPrimary,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End,
+        )
     }
 }
 

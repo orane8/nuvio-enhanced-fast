@@ -241,6 +241,8 @@ internal fun PlayerControlsShell(
     val density = LocalDensity.current
     var timelineHeight by remember { mutableStateOf(0.dp) }
     val glassActive = isAmbientLiquidGlassActive()
+    // Keep overlay controls inside the screen even when video itself may extend into the cutout.
+    val overlayHorizontalPadding = maxOf(playerControlsHorizontalPadding(metrics), playerHorizontalSafePadding())
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
         val centerBottomPadding = if (useLegacyLayout) metrics.centerLift else maxOf(
@@ -299,7 +301,7 @@ internal fun PlayerControlsShell(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .windowInsetsPadding(playerToolbarTopInsets(metrics))
-                        .padding(horizontal = playerControlsHorizontalPadding(metrics)),
+                        .padding(horizontal = overlayHorizontalPadding),
                 )
             }
             ParentalGuideOverlay(
@@ -307,10 +309,13 @@ internal fun PlayerControlsShell(
                 isVisible = showParentalGuide,
                 onAnimationComplete = onParentalGuideAnimationComplete,
                 contentPadding = PaddingValues(
-                    horizontal = playerControlsHorizontalPadding(metrics),
-                    vertical = metrics.verticalPadding,
+                    horizontal = overlayHorizontalPadding,
+                    vertical = 4.dp,
                 ),
-                modifier = Modifier.align(Alignment.TopStart),
+                modifier = Modifier.align(Alignment.TopStart)
+                    .windowInsetsPadding(playerToolbarTopInsets(metrics))
+                    .padding(top = 48.dp),
+                showPanel = true,
             )
 
             // The middle buttons fade away while you drag the bar (the preview
@@ -377,7 +382,7 @@ internal fun PlayerControlsShell(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
-                        .padding(horizontal = playerControlsHorizontalPadding(metrics)),
+                        .padding(horizontal = overlayHorizontalPadding),
                 )
             }
         }
@@ -1541,6 +1546,19 @@ private fun NetflixPlayerBottomBar(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (playbackSnapshot.durationMs > 0L) {
+                Text(
+                    text = formatPlaybackTime(displayedPositionMs),
+                    color = Color.White,
+                    style = MaterialTheme.nuvioTypeScale.bodyMd.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                    modifier = Modifier.padding(end = 10.dp),
+                )
+            }
             PlayerTimeline(
                 snapshot = playbackSnapshot,
                 displayedPositionMs = displayedPositionMs,
@@ -1568,7 +1586,7 @@ private fun NetflixPlayerBottomBar(
                         fontFeatureSettings = "tnum",
                     ),
                     maxLines = 1,
-                    modifier = Modifier.padding(start = 14.dp, end = 2.dp),
+                    modifier = Modifier.padding(start = 10.dp, end = 4.dp),
                 )
             }
         }

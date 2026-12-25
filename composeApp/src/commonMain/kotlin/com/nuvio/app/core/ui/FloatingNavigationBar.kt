@@ -128,12 +128,12 @@ internal fun FloatingNavigationBar(
     val tokens = MaterialTheme.nuvio
     val accentColor = tokens.colors.accent
     val selectionHighlightBase = tokens.colors.surface.copy(alpha = NuvioTokens.Opacity.medium)
-    val selectionHighlightFill = accentColor.copy(alpha = accentColor.alpha * 0.2f)
+    val selectionHighlightFill = accentColor.copy(alpha = accentColor.alpha * 0.13f)
     val selectionHighlightRim = remember(accentColor) {
         Brush.verticalGradient(
             listOf(
-                accentColor.copy(alpha = accentColor.alpha * 0.6f),
-                accentColor.copy(alpha = accentColor.alpha * 0.15f),
+                accentColor.copy(alpha = accentColor.alpha * 0.42f),
+                accentColor.copy(alpha = accentColor.alpha * 0.10f),
             ),
         )
     }

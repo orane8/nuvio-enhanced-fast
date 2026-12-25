@@ -43,6 +43,7 @@ internal fun ParentalGuideOverlay(
     onAnimationComplete: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(start = 32.dp, top = 24.dp),
+    showPanel: Boolean = false,
 ) {
     if (warnings.isEmpty()) return
 
@@ -99,7 +100,12 @@ internal fun ParentalGuideOverlay(
     Row(
         modifier = modifier
             .alpha(containerAlpha.value)
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .then(if (showPanel) Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.Black.copy(alpha = 0.60f))
+                .padding(horizontal = 8.dp, vertical = 5.dp)
+            else Modifier),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
@@ -135,7 +141,7 @@ internal fun ParentalGuideOverlay(
                     Text(
                         text = warning.severity,
                         fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.5f),
+                        color = Color.White.copy(alpha = if (showPanel) 0.78f else 0.5f),
                     )
                 }
             }
