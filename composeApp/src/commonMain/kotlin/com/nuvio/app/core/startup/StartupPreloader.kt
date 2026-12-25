@@ -1,11 +1,11 @@
 package com.nuvio.app.core.startup
 
 import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.core.performance.OnyxPerformance
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.livetv.LiveTvRepository
-import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -54,11 +54,13 @@ object StartupPreloader {
             step("p2pSettings") { P2pSettingsRepository.ensureLoaded() }
             step("servers") { ServerRepository.ensureLoaded() }
             step("metaScreen") { MetaScreenSettingsRepository.ensureLoaded() }
-            step("releaseNotifications") { EpisodeReleaseNotificationsRepository.ensureLoaded() }
+            // Notification state is loaded by MainAppContent, not the startup critical path.
             step("liveTv") { LiveTvRepository.ensureLoaded() }
             step("homeSnapshot") { HomeRepository.preloadSnapshot() }
         }
-        InAppLogger.info(LogTag, "preloaded in ${started.elapsedNow().inWholeMilliseconds}ms")
+        val elapsed = started.elapsedNow().inWholeMilliseconds
+        OnyxPerformance.preload(elapsed)
+        InAppLogger.info(LogTag, "preloaded in ${elapsed}ms")
     }.also { job = it }
 
     private inline fun step(name: String, block: () -> Unit) {

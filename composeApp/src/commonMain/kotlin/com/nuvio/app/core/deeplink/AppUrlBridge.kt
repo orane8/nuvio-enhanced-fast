@@ -23,6 +23,8 @@ internal sealed interface AppDeepLink {
 
     data object Downloads : AppDeepLink
 
+    data class ContinueWatching(val videoId: String?, val parentId: String?) : AppDeepLink
+
     data class Party(
         val code: String,
     ) : AppDeepLink
@@ -67,6 +69,9 @@ fun buildMetaDeepLinkUrl(
 
 fun buildDownloadsDeepLinkUrl(): String = "nuvio://downloads"
 
+fun buildContinueWatchingDeepLinkUrl(videoId: String, parentId: String): String =
+    "nuvio://continue?videoId=${videoId.encodeURLParameter()}&parentId=${parentId.encodeURLParameter()}"
+
 internal fun parseAppDeepLink(url: String): AppDeepLink? {
     val parsedUrl = runCatching { Url(url) }.getOrNull() ?: return null
     val scheme = parsedUrl.protocol.name.lowercase()
@@ -101,6 +106,11 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
         "imdb", "tmdb" -> parseProviderMetaDeepLink(host, pathSegments, parsedUrl)
 
         "downloads" -> AppDeepLink.Downloads
+
+        "continue" -> AppDeepLink.ContinueWatching(
+            videoId = firstParameter(parsedUrl, "videoId"),
+            parentId = firstParameter(parsedUrl, "parentId"),
+        )
 
         "party" -> partyDeepLink(pathSegments.firstOrNull() ?: firstParameter(parsedUrl, "code"))
 

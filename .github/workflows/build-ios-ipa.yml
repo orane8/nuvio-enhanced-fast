@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'source.json'
 
 permissions:
   contents: write
@@ -139,7 +143,8 @@ jobs:
           tag="v${version}"
           ipa="onyx-${version}-release.ipa"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" "$ipa" --repo "$GITHUB_REPOSITORY" --clobber
+            echo "Release $tag already exists; refusing to overwrite the published binary."
+            exit 1
           else
             gh release create "$tag" "$ipa" --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \

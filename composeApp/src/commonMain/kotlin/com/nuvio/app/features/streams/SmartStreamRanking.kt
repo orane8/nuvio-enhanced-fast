@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.performance.OnyxPerformance
+
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.log2
@@ -286,7 +288,7 @@ internal object SmartStreamRanking {
             .mapIndexed { index, stream ->
                 val info = SmartStreamQuality.cached(stream)
                 val bingeBonus = if (bingeGroup != null && stream.behaviorHints.bingeGroup == bingeGroup) BINGE_GROUP_BONUS else 0.0
-                SmartRankedStream(stream, info, score(info, device, target, runtime) + bingeBonus, index)
+                SmartRankedStream(stream, info, score(info, device, target, runtime) + bingeBonus + OnyxPerformance.sourceAdjustment(stream.addonId), index)
             }
             .filter { matches(it.info, settings.filters.copy(hideLowQuality = true)) }
             .sortedWith(compareByDescending<SmartRankedStream> { it.score }.thenBy { it.index })

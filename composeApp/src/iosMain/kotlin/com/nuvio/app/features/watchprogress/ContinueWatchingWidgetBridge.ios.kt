@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.core.deeplink.buildContinueWatchingDeepLinkUrl
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -35,7 +36,7 @@ internal actual fun publishContinueWatchingWidget(items: List<WatchProgressEntry
             subtitle = subtitle,
             progress = progress,
             poster = entry.poster ?: entry.episodeThumbnail ?: entry.background.orEmpty(),
-            deepLink = "nuvio://continue",
+            deepLink = buildContinueWatchingDeepLinkUrl(entry.videoId, entry.parentMetaId),
         )
     }
     val defaults = NSUserDefaults(suiteName = APP_GROUP) ?: NSUserDefaults.standardUserDefaults

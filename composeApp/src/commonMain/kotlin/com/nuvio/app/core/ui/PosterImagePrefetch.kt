@@ -13,6 +13,10 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Size
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
+import com.nuvio.app.core.performance.OnyxPerformance
+import com.nuvio.app.features.player.PlaybackMemoryInfo
+import kotlin.time.TimeSource
+import kotlin.math.abs
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlin.math.min
@@ -20,8 +24,6 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
 internal val ShelfRowCacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0.25f)
-
-private const val ShelfImagePrefetchAheadCount = 6
 
 private const val ShelfImagePrefetchSkipCount = 2
 
@@ -60,13 +62,21 @@ internal fun PosterRowImagePrefetchEffect(
     LaunchedEffect(state, platformContext, density, basePosterWidthDp, targets) {
         val imageLoader = SingletonImageLoader.get(platformContext)
         val enqueued = HashSet<Int>()
+        val lowMemory = PlaybackMemoryInfo.deviceMemoryMb() < 4096
+        var previousIndex = -1
+        var previousUpdate = TimeSource.Monotonic.markNow()
         snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .filter { it >= 0 }
             .distinctUntilChanged()
             .collect { lastVisible ->
                 val items = targets
+                val fast = previousIndex >= 0 && abs(lastVisible - previousIndex) >= 2 && previousUpdate.elapsedNow().inWholeMilliseconds < 300
+                previousIndex = lastVisible
+                previousUpdate = TimeSource.Monotonic.markNow()
+                val ahead = OnyxPerformance.prefetchCount(fast, lowMemory)
                 val from = lastVisible + 1 + ShelfImagePrefetchSkipCount
-                val to = min(items.lastIndex, lastVisible + ShelfImagePrefetchSkipCount + ShelfImagePrefetchAheadCount)
+                val to = min(items.lastIndex, lastVisible + ShelfImagePrefetchSkipCount + ahead)
+                enqueued.removeAll { abs(it - lastVisible) > 32 }
                 for (index in from..to) {
                     if (!enqueued.add(index)) continue
                     val target = items[index] ?: continue

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.performance.OnyxPerformance
 import com.nuvio.app.features.streams.SmartStreamRanking
 import com.nuvio.app.features.streams.SmartStreamSettingsRepository
 import com.nuvio.app.features.streams.currentSmartDeviceProfile
@@ -47,6 +48,7 @@ private val log = Logger.withTag("PlayerSourceFallback")
 internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: String, videoId: String) {
     saveDirectStreamForReuse(stream, url, videoId, activeSeasonNumber, activeEpisodeNumber)
     if (activeSourceUrl == autoSelectedSourceUrl) autoSelectedSourceUrl = url
+    if (!playerSettingsUiState.privateViewingEnabled) OnyxPerformance.recovery()
     if (initialLoadCompleted) {
         activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
         activeInitialProgressFraction = null
@@ -237,7 +239,7 @@ internal suspend fun PlayerScreenRuntime.switchToBackupIfSourceIsDead() {
 }
 
 /**
- * When the auto-selected source fails before playback starts, quietly plays the next source that
+ * When the auto-selected source fails, quietly plays the next source that
  * auto source selection would pick, up to the configured number of further sources. It never
  * applies to a source the user picked, and it excludes the engine switch on error.
  *
@@ -247,7 +249,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
     if (!isIos && settings.autoSwitchPlaybackEngineOnError) return false
-    if (initialLoadCompleted) return false
+    val failedAfterPlayback = initialLoadCompleted
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl || !settings.streamAutoPlayFallbackActive) return false
     if (isLiveTvPlayback) return false
@@ -255,6 +257,10 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     if (sourceFallbackAttempts >= hopLimit) return false
     val videoId = activeVideoId ?: return false
 
+    if (!playerSettingsUiState.privateViewingEnabled && !onyxSourceStartReported && onyxSourceStartMark != null) {
+        onyxSourceStartReported = true
+        OnyxPerformance.sourceResult(activeProviderAddonId, null)
+    }
     markActiveSourceTried(videoId)
     DetailsStreamPrewarmer.forget(videoId)
     val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
@@ -264,7 +270,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     errorMessage = null
 
     fun stillWaiting() = activeVideoId == videoId && activeSourceUrl == failedUrl &&
-        autoSelectedSourceUrl == failedUrl && !initialLoadCompleted && playerSettingsUiState.streamAutoPlayFallbackActive
+        autoSelectedSourceUrl == failedUrl && (failedAfterPlayback || !initialLoadCompleted) && playerSettingsUiState.streamAutoPlayFallbackActive
     sourceFallbackJob = scope.launch {
         try {
             // Joins the shared source search, so results the stream screen already found are reused.

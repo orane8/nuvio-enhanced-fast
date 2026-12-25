@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import com.nuvio.app.core.ui.PosterOpenMotion
+import com.nuvio.app.core.performance.OnyxPerformance
 import com.nuvio.app.core.ui.drawLiftedPoster
 
 @Composable
@@ -39,7 +40,7 @@ internal fun PosterNavigationArtwork(request: PosterNavigationRequest) {
                 alpha = PosterOpenMotion.artworkAlpha(request.elapsedMillis)
                 val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, request.viewportBounds, request.elapsedMillis)
                 val radius = PosterOpenMotion.artworkBlurRadius(size, bounds.size, request.elapsedMillis)
-                renderEffect = if (alpha > 0f && radius.width > 0.1f && radius.height > 0.1f) {
+                renderEffect = if (!OnyxPerformance.underMemoryPressure() && alpha > 0f && radius.width > 0.1f && radius.height > 0.1f) {
                     BlurEffect(radius.width, radius.height, TileMode.Clamp)
                 } else {
                     null
