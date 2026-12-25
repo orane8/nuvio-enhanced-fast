@@ -254,7 +254,7 @@ fun DetailHero(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isTablet) 360.dp else 320.dp)
+                        .height(if (isTablet) 360.dp else 330.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
@@ -307,7 +307,7 @@ fun DetailHero(
 
                     if (!isTablet) {
                         // Onyx / Netflix iOS phone hero: centered title logo and one clean metadata line.
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                         val metaParts = buildList {
                             meta.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { add(it) }
                             meta.ageRating?.takeIf { it.isNotBlank() }?.let { add(it) }

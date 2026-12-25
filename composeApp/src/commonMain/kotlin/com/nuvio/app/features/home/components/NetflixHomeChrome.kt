@@ -400,7 +400,7 @@ internal fun NetflixCategoriesModal(
  * proportionally.
  */
 private const val Top10RankFontSp = 148f
-private const val Top10RankStrokeDp = 2.2f
+private const val Top10RankStrokeDp = 1.65f
 private const val Top10PosterOverlapFraction = 0.27f
 private const val Top10SingleDigitScaleX = 0.72f
 private const val Top10TwoDigitScaleX = 0.50f
@@ -461,7 +461,7 @@ private fun NetflixTop10RankNumber(
         letterSpacing = if (twoDigit) Top10TwoDigitLetterSpacingSp.sp else 0.sp,
     )
     val strokeStyle = fillStyle.copy(
-        color = Color(0xFF787878),
+        color = Color(0xFF606060),
         // Compensate for the horizontal squeeze so the outline keeps its dp width on the sides.
         drawStyle = Stroke(width = strokePx / scaleX, join = StrokeJoin.Round),
     )

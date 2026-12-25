@@ -125,7 +125,7 @@ fun DetailActionButtons(
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
     val buttonHeight = if (isTablet) 52.dp else 50.dp
     val iconButtonSize = buttonHeight
-    val playShape = RoundedCornerShape(NetflixTokens.ActionButtonCornerRadius)
+    val playShape = RoundedCornerShape(if (isTablet) NetflixTokens.ActionButtonCornerRadius else 8.dp)
     val hapticFeedback = LocalHapticFeedback.current
     var actionsExpanded by remember { mutableStateOf(false) }
     val menuProgress by animateFloatAsState(
@@ -139,7 +139,7 @@ fun DetailActionButtons(
         modifier = modifier
             .widthIn(max = if (isTablet) 520.dp else 420.dp)
             .fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 12.dp else 10.dp),
     ) {
         if (iconActionRow) {
             if (showPrimaryButtons) {

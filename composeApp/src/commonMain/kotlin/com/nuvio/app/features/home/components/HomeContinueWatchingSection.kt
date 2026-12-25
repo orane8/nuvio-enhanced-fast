@@ -99,9 +99,9 @@ private const val ContinueWatchingLandscapeCardScale = 1.2f
 
 // Keep the shelf width and spacing; give full poster artwork a dedicated, stable area.
 private const val ContinueWatchingPortraitWidthScale = 0.87f
-private const val ContinueWatchingPortraitPosterRatio = 1.42f
-private val ContinueWatchingPortraitMetadataHeight = 38.dp
-private val ContinueWatchingPortraitFooterHeight = 36.dp
+private const val ContinueWatchingPortraitPosterRatio = 1.30f
+private val ContinueWatchingPortraitMetadataHeight = 24.dp
+private val ContinueWatchingPortraitFooterHeight = 34.dp
 private val ContinueWatchingPortraitItemGap = 8.dp
 private val ContinueWatchingPortraitCornerRadius = 8.dp
 private val ContinueWatchingPortraitStripColor = Color(0xFF141414)
@@ -819,7 +819,7 @@ private fun ContinueWatchingCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = ContinueWatchingPortraitMetadataHeight)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 8.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -842,7 +842,7 @@ private fun ContinueWatchingCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(2.dp))
             NuvioProgressBar(
                 progress = if (item.progressFraction > 0f) item.progressFraction.coerceIn(0.025f, 1f) else 0f,
                 modifier = Modifier.fillMaxWidth(),
