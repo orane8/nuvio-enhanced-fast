@@ -12,7 +12,7 @@ jobs:
   iphone:
     name: Benchmark full Debug IPA
     runs-on: macos-26
-    timeout-minutes: 35
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       GRADLE_OPTS: -Dfile.encoding=UTF-8
@@ -118,13 +118,22 @@ jobs:
           ./scripts/prepare-ios-dependencies.sh
           printf 'Prepare dependencies\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
 
-      - name: Clean compile and package full Debug IPA
-        timeout-minutes: 28
+      - name: Clean compile full Debug app
+        timeout-minutes: 40
         run: |
           set -euo pipefail
           start=$(date +%s)
-          ./scripts/build-ios-ipa.sh
-          printf 'First build plus packaging\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+          ONYX_BENCH_PHASE=compile ./scripts/benchmark-ios-ipa.sh
+          printf 'First compile\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+          cat benchmark/timings.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Package and validate full Debug IPA
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          ONYX_BENCH_PHASE=package ./scripts/benchmark-ios-ipa.sh
+          printf 'IPA packaging and validation\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
           ipa="$(ls build/ios-ipa/*.ipa | head -n1)"
           unzip -tq "$ipa"
           cp "$ipa" benchmark/Onyx-Debug-Benchmark.ipa
@@ -142,13 +151,24 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-      - name: Warm unchanged rebuild
-        timeout-minutes: 4
+      - name: Warm unchanged compile
+        timeout-minutes: 6
         run: |
           set -euo pipefail
           start=$(date +%s)
-          ./scripts/build-ios-ipa.sh
-          printf 'Warm build plus packaging\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+          ONYX_BENCH_PHASE=compile ./scripts/benchmark-ios-ipa.sh
+          printf 'Warm unchanged compile\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+
+      - name: Incremental Swift edit compile
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          file=iosApp/iosApp/ContentView.swift
+          trap 'git restore -- "$file"' EXIT
+          printf '\n// Temporary benchmark-only Swift source edit.\n' >> "$file"
+          start=$(date +%s)
+          ONYX_BENCH_PHASE=compile ./scripts/benchmark-ios-ipa.sh
+          printf 'Incremental Swift edit compile\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
 
       - name: Timing summary
         if: always()
