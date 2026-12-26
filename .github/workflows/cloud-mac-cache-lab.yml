@@ -1,0 +1,193 @@
+name: Cloud Mac persistent cache lab
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cloud-mac-cache-lab]
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    name: Compile Onyx with persistent safe cache
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+      IOS_CONFIGURATION: Debug
+      KOTLIN_DAEMON_JVMARGS: -Xmx1024M
+      NUVIO_GRADLE_JVMARGS: -Xmx2048M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M -XX:+UseG1GC
+      NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx9216M -XX:+UseG1GC
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: cache-lab-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: |
+            cache-lab-deps-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Cache Kotlin Native
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan/dependencies
+          key: cache-lab-konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            cache-lab-konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Verify Apple toolchain
+        run: |
+          ls /Applications | grep -i xcode || true
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Verify no iOS 27.1-only APIs remain in Swift sources
+        run: |
+          set -euo pipefail
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: ${sdk}"
+          if grep -rnE 'reservedRegions|verticalBarEdge|UIHingeInteraction|toolbarVerticalBehavior|systemTraitsAffectingVerticalBarEdge|#available\(iOS 27' iosApp --include='*.swift' --include='*.m' --include='*.h'; then
+            echo "iOS 27.1-only API references remain; they do not compile with the Xcode 26 SDK." >&2
+            exit 1
+          fi
+          echo "No iOS 27.1-only API references found."
+          xcrun swiftc -frontend -parse iosApp/iosApp/ContentView.swift
+
+      - name: Constrain Gradle memory for the hosted runner
+        run: |
+          gradle_user_home="${GRADLE_USER_HOME:-${HOME}/.gradle}"
+          mkdir -p "${gradle_user_home}"
+          {
+            echo "org.gradle.jvmargs=${NUVIO_GRADLE_JVMARGS}"
+            echo "kotlin.daemon.jvmargs=${KOTLIN_DAEMON_JVMARGS}"
+            echo "kotlin.native.jvmArgs=${NUVIO_KOTLIN_NATIVE_JVMARGS}"
+            echo "org.gradle.parallel=false"
+            echo "org.gradle.workers.max=1"
+            echo "kotlin.native.disableCompilerDaemon=true"
+            echo "nuvio.ios.releaseDisablePhases=DevirtualizationAnalysis,Devirtualization,RemoveRedundantCallsToStaticInitializersPhase"
+          } >> "${gradle_user_home}/gradle.properties"
+          cat "${gradle_user_home}/gradle.properties"
+
+      # Use a known dummy config. Never cache outputs compiled with repository
+      # secrets in this public repository. This test IPA is not for installation.
+      - name: Write non-secret runtime configuration
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'NUVIO_SUPABASE_URL=https://example.invalid' 'NUVIO_SUPABASE_ANON_KEY=cache-lab-placeholder' > local.properties
+
+      - name: Start benchmark
+        run: |
+          mkdir -p benchmark
+          printf 'Phase\tSeconds\n' > benchmark/timings.tsv
+          sw_vers > benchmark/machine.txt
+          uname -m >> benchmark/machine.txt
+          xcodebuild -version >> benchmark/machine.txt
+
+      - name: Calculate safe cache key
+        id: key
+        env:
+          SOURCE_HASH: ${{ hashFiles('composeApp/src/**', 'composeApp/build.gradle.kts', 'iosApp/**', 'gradle/**', '*.gradle.kts', 'gradle.properties', 'scripts/benchmark-ios-ipa.sh', 'scripts/prepare-ios-dependencies.sh') }}
+        run: |
+          set -euo pipefail
+          toolchain=$( { xcodebuild -version; sw_vers -buildVersion; java -version 2>&1; } | shasum -a 256 | cut -c1-16)
+          echo "value=onyx-placeholder-debug-v1-${RUNNER_OS}-${RUNNER_ARCH}-${toolchain}-${SOURCE_HASH}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiled outputs
+        id: compiled
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            build/ios-derived-full-debug/Build
+            composeApp/build
+            .gradle
+          key: ${{ steps.key.outputs.value }}
+
+      - name: Record cache status
+        env:
+          CACHE_HIT: ${{ steps.compiled.outputs.cache-hit }}
+        run: |
+          printf 'Exact compiled-output cache hit: %s\n' "${CACHE_HIT:-false}" | tee benchmark/cache.txt
+
+      - name: Prepare iOS dependencies
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          ./scripts/prepare-ios-dependencies.sh
+          printf 'Prepare dependencies\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+
+      - name: Compile full Debug app
+        timeout-minutes: 55
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          ONYX_BENCH_PHASE=compile ./scripts/benchmark-ios-ipa.sh
+          printf 'Compile on fresh runner\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+
+      - name: Validate Debug IPA without distributing it
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          ONYX_BENCH_PHASE=package ./scripts/benchmark-ios-ipa.sh
+          ipa="$(find build/ios-ipa -maxdepth 1 -name '*.ipa' -print -quit)"
+          test -n "$ipa"
+          unzip -tq "$ipa"
+          printf 'IPA packaging and validation\t%s\n' "$(( $(date +%s) - start ))" >> benchmark/timings.tsv
+
+      - name: Measure compiled cache size
+        id: cache_size
+        run: |
+          set -euo pipefail
+          # Exact-input cache only. Skip oversize entries to avoid cache churn.
+          kb=$(du -sk build/ios-derived-full-debug/Build composeApp/build .gradle | awk '{n+=$1} END{print n}')
+          printf 'Compiled cache KiB: %s\n' "$kb" | tee -a benchmark/cache.txt
+          if [ "$kb" -le 4194304 ]; then
+            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            echo 'Cache larger than 4 GiB; not saved.' | tee -a benchmark/cache.txt
+          fi
+
+      - name: Save secret-free compiled outputs
+        if: steps.compiled.outputs.cache-hit != 'true' && steps.cache_size.outputs.eligible == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            build/ios-derived-full-debug/Build
+            composeApp/build
+            .gradle
+          key: ${{ steps.key.outputs.value }}
+
+      - name: Timing summary
+        if: always()
+        run: |
+          for f in benchmark/timings.tsv benchmark/cache.txt; do
+            if [ -f "$f" ]; then cat "$f" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          done
+
+      - name: Upload timing report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Cloud-Mac-Cache-Timings
+          path: |
+            benchmark/timings.tsv
+            benchmark/machine.txt
+            benchmark/cache.txt
+          retention-days: 3
+          if-no-files-found: warn
