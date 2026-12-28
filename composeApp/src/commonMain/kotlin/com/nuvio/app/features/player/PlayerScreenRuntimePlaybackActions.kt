@@ -165,10 +165,19 @@ internal val PlayerScreenRuntime.playbackSession: WatchProgressPlaybackSession
         lastSourceUrl = activeSourceUrl.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) },
     )
 
+// Keep the pending resume until the current source reports a real position.
+internal fun PlayerScreenRuntime.reachedPositionMs(): Long? = playbackSnapshot.positionMs.takeIf {
+    it > 0L && initialSeekApplied && playbackSnapshotKey == activePlaybackKey
+}
+
+internal fun PlayerScreenRuntime.continueFrom(reachedPositionMs: Long?) {
+    if (reachedPositionMs == null) return
+    activeInitialPositionMs = reachedPositionMs
+    activeInitialProgressFraction = null
+}
+
 internal fun PlayerScreenRuntime.currentLaunch(launch: PlayerLaunch): PlayerLaunch {
-    val positionMs = playbackSnapshot.positionMs.takeIf {
-        it > 0L && initialSeekApplied && playbackSnapshotKey == activePlaybackKey
-    }
+    val positionMs = reachedPositionMs()
     return launch.copy(
         sourceUrl = activeSourceUrl,
         sourceAudioUrl = activeSourceAudioUrl,
@@ -838,9 +847,8 @@ internal fun PlayerScreenRuntime.switchPlaybackEngine() {
     val target = playerController?.playbackEngine?.switchTarget ?: return
     if (target == AndroidPlaybackEngine.Libmpv && clearKeyHlsNeedsExoPlayer) return
     flushWatchProgress()
-    if (initialSeekApplied) {
-        activeInitialPositionMs = playbackSnapshot.itemPositionMs.coerceAtLeast(0L)
-        activeInitialProgressFraction = null
+    if (reachedPositionMs() != null) {
+        continueFrom(playbackSnapshot.itemPositionMs.coerceAtLeast(0L))
     }
     // Capture the current track selection so it can be restored on the new engine.
     rememberCurrentTrackPreferenceForEngineSwitch(target)
@@ -886,9 +894,8 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
     engineFailoverTriggered = true
     engineFailoverSourceIdentity = sourceIdentity
     flushWatchProgress()
-    if (initialSeekApplied) {
-        activeInitialPositionMs = playbackSnapshot.itemPositionMs.coerceAtLeast(0L)
-        activeInitialProgressFraction = null
+    if (reachedPositionMs() != null) {
+        continueFrom(playbackSnapshot.itemPositionMs.coerceAtLeast(0L))
     }
     // Capture the current track selection so it can be restored on the new engine.
     rememberCurrentTrackPreferenceForEngineSwitch(target)

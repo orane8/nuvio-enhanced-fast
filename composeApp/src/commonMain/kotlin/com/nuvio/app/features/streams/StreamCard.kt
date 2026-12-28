@@ -84,9 +84,10 @@ internal fun StreamCard(
     currentLabel: String? = null,
     outlined: Boolean = false,
     recommended: Boolean = false,
+    showLastUsedWhenCurrent: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
-    val lastUsed = !isCurrent && LocalLastUsedStream.current(stream)
+    val lastUsed = (!isCurrent || showLastUsedWhenCurrent) && LocalLastUsedStream.current(stream)
     val isRecommended = recommended || LocalRecommendedStream.current === stream
     val cardShape = RoundedCornerShape(10.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }

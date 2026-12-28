@@ -1033,6 +1033,7 @@ internal fun LazyListScope.smartSortedStreamSection(
             badgePlacement = badgePlacement,
             isCurrent = stream == bestStream,
             currentLabel = if (stream == bestStream) stringResource(Res.string.smart_streams_best_match) else null,
+            showLastUsedWhenCurrent = true,
             onClick = {
                 if (isSelectable) {
                     onStreamSelected(stream, resumePositionMs, resumeProgressFraction)

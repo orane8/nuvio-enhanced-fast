@@ -288,7 +288,7 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
         return
     }
     val leavingPlaceholder = isShortPlaceholderDuration(playbackSnapshot.durationMs)
-    val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val currentPositionMs = reachedPositionMs()
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
@@ -321,8 +321,7 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     currentStreamFilename = stream.behaviorHints.filename
     currentStreamInfoHash = stream.infoHash
     if (!leavingPlaceholder) {
-        activeInitialPositionMs = currentPositionMs
-        activeInitialProgressFraction = null
+        continueFrom(currentPositionMs)
     }
     showSourcesPanel = false
     controlsVisible = true
@@ -499,7 +498,7 @@ internal fun PlayerScreenRuntime.switchToSource(
         return
     }
     val leavingPlaceholder = isShortPlaceholderDuration(playbackSnapshot.durationMs)
-    val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val currentPositionMs = reachedPositionMs()
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
@@ -527,8 +526,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     currentStreamFilename = stream.behaviorHints.filename
     currentStreamInfoHash = stream.infoHash
     if (!leavingPlaceholder) {
-        activeInitialPositionMs = currentPositionMs
-        activeInitialProgressFraction = null
+        continueFrom(currentPositionMs)
     }
     showSourcesPanel = false
     controlsVisible = true
@@ -728,6 +726,8 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         contentType = contentType,
         settings = playerSettingsUiState,
         currentStreamBingeGroup = currentStreamBingeGroup,
+        currentAddonId = activeStream?.addonId,
+        currentAddonName = activeStream?.addonName,
         onDownloadedEpisodeSelected = { item, episode ->
             if (isCurrentRequest()) switchToDownloadedEpisode(item, episode, isAutoPlay = automatic)
         },
