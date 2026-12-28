@@ -253,6 +253,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     LaunchedEffect(p2pStreamingState, activeTorrentInfoHash) {
         val state = p2pStreamingState
         if (activeTorrentInfoHash != null && state is P2pStreamingState.Error) {
+            continueFrom(reachedPositionMs())
             p2pResolvedSourceUrl = null
             playerController = null
             playerControllerSourceUrl = null
@@ -1254,7 +1255,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     val failedUrl = activeSourceUrl
     if (credentialRefreshAttemptedSourceUrl == failedUrl) return false
     credentialRefreshAttemptedSourceUrl = failedUrl
-    val savedPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val savedPositionMs = reachedPositionMs()
     errorMessage = null
     credentialRefreshJob = scope.launch {
         val playback = ServerPlayback.fallback(failedUrl)
@@ -1266,8 +1267,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
         externalSubtitles = playback.subtitles
         activeSourceUrl = playback.url
         activeSourceHeaders = playback.headers
-        activeInitialPositionMs = savedPositionMs
-        activeInitialProgressFraction = null
+        continueFrom(savedPositionMs)
     }
     return true
 }

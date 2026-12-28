@@ -33,8 +33,8 @@ internal data class GitHubAssetDto(
 internal class NoChannelReleaseException : IllegalStateException()
 
 internal const val GITHUB_API_BASE = "https://api.github.com"
-internal const val GITHUB_OWNER = "luqmanfadlli"
-internal const val GITHUB_REPO = "NuvioMobile-Enhanced"
+internal const val GITHUB_OWNER = "orane8"
+internal const val GITHUB_REPO = "nuvio-enhanced-fast"
 
 internal object AppUpdaterRepository {
     private val json = Json {
@@ -48,7 +48,7 @@ internal object AppUpdaterRepository {
             url = "$GITHUB_API_BASE/repos/$GITHUB_OWNER/$GITHUB_REPO/${releasePath(channel)}",
             headers = mapOf(
                 "Accept" to "application/vnd.github+json",
-                "User-Agent" to "NuvioMobile",
+                "User-Agent" to "Onyx",
             ),
             body = "",
         )
@@ -70,13 +70,14 @@ internal object AppUpdaterRepository {
         responseBody: String,
         channel: UpdateChannel,
         supportedAbis: List<String>,
+        packageExtension: String = AppUpdaterPlatform.packageExtension,
     ): AppUpdate? {
         val releases = when (channel) {
             UpdateChannel.STABLE -> listOf(json.decodeFromString<GitHubReleaseDto>(responseBody))
             UpdateChannel.BETA -> json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
         }
         return ReleaseSelector.eligibleReleases(releases, channel).firstNotNullOfOrNull { release ->
-            val asset = chooseBestApkAsset(release.assets, supportedAbis) ?: return@firstNotNullOfOrNull null
+            val asset = chooseBestApkAsset(release.assets, supportedAbis, packageExtension) ?: return@firstNotNullOfOrNull null
             val tag = release.tagName?.takeIf { VersionUtils.parse(it) != null }
                 ?: release.name.orEmpty()
             AppUpdate(
@@ -94,10 +95,13 @@ internal object AppUpdaterRepository {
     private fun chooseBestApkAsset(
         assets: List<GitHubAssetDto>,
         supportedAbis: List<String>,
+        extension: String,
     ): GitHubAssetDto? {
         val apkAssets = assets.filter { asset ->
-            asset.name.endsWith(".apk", ignoreCase = true) ||
-                asset.contentType == "application/vnd.android.package-archive"
+            asset.browserDownloadUrl.startsWith("https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/download/") &&
+                (asset.name.endsWith(".$extension", ignoreCase = true) ||
+                    (extension == "apk" && asset.contentType == "application/vnd.android.package-archive")) &&
+                (extension != "ipa" || asset.name.startsWith("onyx-", ignoreCase = true))
         }
         for (abi in supportedAbis) {
             apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
