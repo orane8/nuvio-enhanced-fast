@@ -41,6 +41,7 @@ func _init() -> void:
 		if an: an.loop_mode = Animation.LOOP_LINEAR
 	for mi in _meshes():
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_rigidify()
 
 func _meshes() -> Array:
 	var out := []
@@ -91,6 +92,7 @@ func apply_outfit(o: Dictionary) -> void:
 		if mname == "AccHat":
 			var m: StandardMaterial3D = mat.duplicate(); m.albedo_color = hat_col; return m
 		return null)
+	_sync_parts()
 
 func _opt(cat: Dictionary, id: String):
 	for op in cat["options"]:
@@ -166,6 +168,7 @@ func set_weapon(id: String, att: Dictionary) -> void:
 		g.get_node("Muzzle").add_child(fl)
 		var ol := OmniLight3D.new(); ol.name = "FlashLight"; ol.light_color = Color(1, 0.7, 0.35); ol.omni_range = 3.5; ol.light_energy = 0.0; ol.shadow_enabled = false
 		g.get_node("Muzzle").add_child(ol)
+	_set_hold()
 	play(cur_anim.split("_")[0] if cur_anim != "" else "idle", true)
 
 func flash(i: int) -> void:
@@ -189,6 +192,7 @@ func muzzle_pos(i: int) -> Vector3:
 	return muzzles[i % muzzles.size()].global_position
 
 func play(state: String, force := false, speed := 1.0) -> void:
+	if tree != null: return
 	var n := state
 	if state in ["idle", "run", "jump"]: n = state + "_" + hold
 	if n == cur_anim and not force:
@@ -196,3 +200,226 @@ func play(state: String, force := false, speed := 1.0) -> void:
 	cur_anim = n
 	if anim.has_animation(n):
 		anim.play(n, 0.15); anim.speed_scale = speed
+
+
+# ================================================================ rigid parts + AnimationTree (Godot 4.6 / iOS Metal fix)
+## On iPhone (Godot 4.6.3, Metal) the skinned bean mesh stopped deforming while the skeleton itself kept animating,
+## so he stood in his rest pose and his guns floated where the animated hands were. Each skinned mesh is therefore
+## split once into rigid pieces, one per bone, hung on BoneAttachment3D nodes. No GPU skinning is needed at all.
+static var _rigid_cache := {}
+var parts := {}          # original mesh name -> Array of rigid MeshInstance3D
+var tree: AnimationTree
+var aim_mod: PintoAim
+var tree_enabled := false
+var _speeds := {}
+var _dead := false
+
+func _rigidify() -> void:
+	for mi in _meshes():
+		var key: Mesh = mi.mesh
+		if not _rigid_cache.has(key): _rigid_cache[key] = _split_mesh(mi)
+		var list := []
+		for p in _rigid_cache[key]:
+			var ba := BoneAttachment3D.new(); ba.bone_name = p["bone"]; skel.add_child(ba)
+			var r := MeshInstance3D.new(); r.name = String(mi.name) + "__" + p["bone"]; r.mesh = p["mesh"]
+			r.set_meta("src_surf", p["src"]); r.cast_shadow = mi.cast_shadow
+			ba.add_child(r); list.append(r)
+		parts[String(mi.name)] = list
+		mi.skin = null; mi.skeleton = NodePath(""); mi.layers = 0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sync_parts()
+
+static func _split_mesh(mi: MeshInstance3D) -> Array:
+	var mesh: Mesh = mi.mesh
+	var skin: Skin = mi.skin
+	var sk: Skeleton3D = mi.get_parent() as Skeleton3D
+	var groups := {}   # bind -> {surf -> [tri indices]}
+	var arrs := []
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s); arrs.append(a)
+		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		if idx.is_empty():
+			idx = PackedInt32Array(range(verts.size())); a[Mesh.ARRAY_INDEX] = idx
+		var nb: int = bones.size() / max(1, verts.size())
+		var dom := PackedInt32Array(); dom.resize(verts.size())
+		for v in verts.size():
+			var best := 0; var bw := -1.0
+			for k in nb:
+				if w[v * nb + k] > bw: bw = w[v * nb + k]; best = bones[v * nb + k]
+			dom[v] = best
+		for t in range(0, idx.size(), 3):
+			var c := {}
+			for k in 3:
+				var d := dom[idx[t + k]]; c[d] = c.get(d, 0) + 1
+			var g: int = dom[idx[t]]
+			for d in c:
+				if c[d] >= 2: g = d
+			if not groups.has(g): groups[g] = {}
+			if not groups[g].has(s): groups[g][s] = PackedInt32Array()
+			groups[g][s].append(t)
+	var out := []
+	for g in groups:
+		var bind_pose: Transform3D = skin.get_bind_pose(g) if skin else Transform3D()
+		var bone_name: String = skin.get_bind_name(g) if skin else ""
+		if bone_name == "" and skin: bone_name = sk.get_bone_name(skin.get_bind_bone(g))
+		var am := ArrayMesh.new(); var src := []
+		for s in groups[g]:
+			var a: Array = arrs[s]
+			var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var norms: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var tang: PackedFloat32Array = a[Mesh.ARRAY_TANGENT] if a[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+			var uv = a[Mesh.ARRAY_TEX_UV]; var uv2 = a[Mesh.ARRAY_TEX_UV2]; var col = a[Mesh.ARRAY_COLOR]
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var remap := {}
+			var nv := PackedVector3Array(); var nn := PackedVector3Array(); var nt := PackedFloat32Array()
+			var nuv := PackedVector2Array(); var nuv2 := PackedVector2Array(); var ncol := PackedColorArray(); var ni := PackedInt32Array()
+			var basis := bind_pose.basis
+			for t in groups[g][s]:
+				for k in 3:
+					var v := idx[t + k]
+					if not remap.has(v):
+						remap[v] = nv.size()
+						nv.append(bind_pose * verts[v])
+						if norms.size() > 0: nn.append((basis * norms[v]).normalized())
+						if tang.size() > 0:
+							var tv := (basis * Vector3(tang[v * 4], tang[v * 4 + 1], tang[v * 4 + 2])).normalized()
+							nt.append_array([tv.x, tv.y, tv.z, tang[v * 4 + 3]])
+						if uv != null and uv.size() > 0: nuv.append(uv[v])
+						if uv2 != null and uv2.size() > 0: nuv2.append(uv2[v])
+						if col != null and col.size() > 0: ncol.append(col[v])
+					ni.append(remap[v])
+			var na := []; na.resize(Mesh.ARRAY_MAX)
+			na[Mesh.ARRAY_VERTEX] = nv; na[Mesh.ARRAY_INDEX] = ni
+			if nn.size() > 0: na[Mesh.ARRAY_NORMAL] = nn
+			if nt.size() > 0: na[Mesh.ARRAY_TANGENT] = nt
+			if nuv.size() > 0: na[Mesh.ARRAY_TEX_UV] = nuv
+			if nuv2.size() > 0: na[Mesh.ARRAY_TEX_UV2] = nuv2
+			if ncol.size() > 0: na[Mesh.ARRAY_COLOR] = ncol
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, na)
+			am.surface_set_material(am.get_surface_count() - 1, mesh.surface_get_material(s))
+			src.append(s)
+		out.append({"bone": bone_name, "mesh": am, "src": src})
+	return out
+
+## copy visibility + wardrobe material overrides from the (hidden) source meshes to their rigid pieces
+func _sync_parts() -> void:
+	for mi in _meshes():
+		if not parts.has(String(mi.name)): continue
+		for r in parts[String(mi.name)]:
+			r.visible = mi.visible
+			var src: Array = r.get_meta("src_surf")
+			for i in src.size():
+				r.set_surface_override_material(i, mi.get_surface_override_material(src[i]))
+
+func _anim_node(n: String) -> AnimationNodeAnimation:
+	var a := AnimationNodeAnimation.new(); a.animation = n; return a
+
+func _track_prefix() -> String:
+	var a := anim.get_animation("idle_pistol")
+	for i in a.get_track_count():
+		var p := String(a.track_get_path(i))
+		if p.ends_with(":body"): return p.trim_suffix("body")
+	return "Skeleton3D:"
+
+func enable_tree() -> void:
+	if tree != null: return
+	tree_enabled = true
+	if _speeds.is_empty() and FileAccess.file_exists("res://assets/characters/pinto_anim_speeds.json"):
+		_speeds = JSON.parse_string(FileAccess.open("res://assets/characters/pinto_anim_speeds.json", FileAccess.READ).get_as_text())
+	for n in ["idle_pistol", "walk_pistol", "run_pistol", "jump_pistol", "dive_pistol", "idle_rifle", "walk_rifle", "run_rifle", "jump_rifle", "dive_rifle"]:
+		var an := anim.get_animation(n)
+		if an: an.loop_mode = Animation.LOOP_LINEAR
+	var pre := _track_prefix()
+	var bt := AnimationNodeBlendTree.new()
+	var sel := func(nm: String, a: String, b: String) -> void:
+		var t := AnimationNodeTransition.new(); t.input_count = 2; t.set_input_name(0, "pistol"); t.set_input_name(1, "rifle"); t.xfade_time = 0.12
+		bt.add_node(nm, t); bt.add_node(nm + "_a", _anim_node(a)); bt.add_node(nm + "_b", _anim_node(b))
+		bt.connect_node(nm, 0, nm + "_a"); bt.connect_node(nm, 1, nm + "_b")
+	for h in ["pistol", "rifle"]:
+		var bs := AnimationNodeBlendSpace1D.new(); bs.min_space = 0.0; bs.max_space = 3.0
+		bs.add_blend_point(_anim_node("idle_" + h), 0.0)
+		bs.add_blend_point(_anim_node("walk_" + h), float(_speeds.get("walk_" + h, 0.75)))
+		bs.add_blend_point(_anim_node("run_" + h), float(_speeds.get("run_" + h, 2.0)))
+		bt.add_node("loco_" + h, bs)
+	var hold := AnimationNodeTransition.new(); hold.input_count = 2; hold.set_input_name(0, "pistol"); hold.set_input_name(1, "rifle"); hold.xfade_time = 0.12
+	bt.add_node("hold", hold); bt.connect_node("hold", 0, "loco_pistol"); bt.connect_node("hold", 1, "loco_rifle")
+	bt.add_node("loco_ts", AnimationNodeTimeScale.new()); bt.connect_node("loco_ts", 0, "hold")
+	sel.call("jump_sel", "jump_pistol", "jump_rifle")
+	sel.call("dive_sel", "dive_pistol", "dive_rifle")
+	var air := AnimationNodeTransition.new(); air.input_count = 3; air.set_input_name(0, "ground"); air.set_input_name(1, "jump"); air.set_input_name(2, "dive"); air.xfade_time = 0.12
+	bt.add_node("air", air); bt.connect_node("air", 0, "loco_ts"); bt.connect_node("air", 1, "jump_sel"); bt.connect_node("air", 2, "dive_sel")
+	var arms := []
+	for b in ["upperarm.L", "forearm.L", "hand.L", "upperarm.R", "forearm.R", "hand.R", "Socket_L", "Socket_R"]: arms.append(NodePath(pre + b))
+	var chain := "air"
+	for spec in [["reload", "reload_sel", "reload_pistol", "reload_rifle", arms + []], ["fire", "fire_sel", "fire_pistol", "fire_rifle", arms + []],
+			["hit", "hit_sel", "hit_pistol", "hit_rifle", arms + [NodePath(pre + "body")]]]:
+		sel.call(spec[1], spec[2], spec[3])
+		bt.add_node(spec[0] + "_ts", AnimationNodeTimeScale.new()); bt.connect_node(spec[0] + "_ts", 0, spec[1])
+		var o := AnimationNodeOneShot.new(); o.fadein_time = 0.06; o.fadeout_time = 0.12; o.filter_enabled = true
+		for p in spec[4]: o.set_filter_path(p, true)
+		bt.add_node(spec[0], o); bt.connect_node(spec[0], 0, chain); bt.connect_node(spec[0], 1, spec[0] + "_ts")
+		chain = spec[0]
+	var dsel := AnimationNodeTransition.new(); dsel.input_count = 2; dsel.set_input_name(0, "a"); dsel.set_input_name(1, "b")
+	bt.add_node("death_sel", dsel); bt.add_node("death_a", _anim_node("death_a")); bt.add_node("death_b", _anim_node("death_b"))
+	bt.connect_node("death_sel", 0, "death_a"); bt.connect_node("death_sel", 1, "death_b")
+	var life := AnimationNodeTransition.new(); life.input_count = 2; life.set_input_name(0, "alive"); life.set_input_name(1, "dead"); life.xfade_time = 0.1
+	bt.add_node("life", life); bt.connect_node("life", 0, chain); bt.connect_node("life", 1, "death_sel")
+	bt.connect_node("output", 0, "life")
+	tree = AnimationTree.new(); tree.name = "AnimTree"
+	model.add_child(tree)
+	tree.root_node = tree.get_path_to(anim.get_node(anim.root_node))
+	tree.anim_player = tree.get_path_to(anim)
+	tree.tree_root = bt
+	tree.active = true
+	aim_mod = PintoAim.new(); skel.add_child(aim_mod)
+	_set_hold()
+
+func _set_hold() -> void:
+	if tree == null: return
+	var h := "rifle" if hold == "rifle" else "pistol"
+	for n in ["hold", "jump_sel", "dive_sel", "reload_sel", "fire_sel", "hit_sel"]:
+		tree.set("parameters/%s/transition_request" % n, h)
+
+## speed in m/s (already divided by model scale by the caller), back = moving backwards, air = "ground"/"jump"/"dive"
+func locomote(speed: float, back := false, air := "ground", leg_yaw := 0.0) -> void:
+	if tree == null: return
+	var run_n := float(_speeds.get("run_" + ("rifle" if hold == "rifle" else "pistol"), 2.0))
+	var bp := clampf(speed, 0.0, run_n)
+	var ts := 1.0
+	if speed > run_n: ts = minf(speed / run_n, 2.4)
+	tree.set("parameters/loco_" + ("rifle" if hold == "rifle" else "pistol") + "/blend_position", bp)
+	tree.set("parameters/loco_ts/scale", -ts if back else ts)
+	tree.set("parameters/air/transition_request", air)
+	if aim_mod: aim_mod.leg_yaw = lerp_angle(aim_mod.leg_yaw, leg_yaw, 0.25)
+
+func set_aim_pitch(p: float) -> void:
+	if aim_mod: aim_mod.pitch = p
+
+func anim_fire() -> void:
+	if tree == null or _dead: return
+	tree.set("parameters/fire_ts/scale", 2.2 if hold == "pistol" else 2.6)
+	tree.set("parameters/fire/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+func anim_reload(duration: float) -> void:
+	if tree == null or _dead: return
+	var a := anim.get_animation("reload_" + ("rifle" if hold == "rifle" else "pistol"))
+	tree.set("parameters/reload_ts/scale", (a.length / maxf(duration, 0.2)) if a else 1.0)
+	tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+func anim_reload_cancel() -> void:
+	if tree: tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+
+func anim_hit() -> void:
+	if tree == null or _dead: return
+	if tree.get("parameters/hit/active"): return
+	tree.set("parameters/hit_ts/scale", 1.4)
+	tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+func anim_die(which := -1) -> void:
+	if tree == null: return
+	_dead = true
+	if aim_mod: aim_mod.pitch = 0.0; aim_mod.leg_yaw = 0.0
+	tree.set("parameters/death_sel/transition_request", "a" if (which == 0 or (which < 0 and randf() < 0.5)) else "b")
+	tree.set("parameters/life/transition_request", "dead")

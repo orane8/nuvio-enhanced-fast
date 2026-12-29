@@ -43,6 +43,7 @@ var alert := false
 var grenade_t := 6.0
 var skin_mat: Material
 var cloth_mat: Material
+var last_dmg := 0.0
 
 func setup(t: String, lv: Node) -> void:
 	type = t; info = TYPES[t]; level = lv
@@ -54,6 +55,7 @@ func _ready() -> void:
 	collision_layer = 4; collision_mask = 1 | 2 | 4
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.36 * scale_f; cap.height = 1.5 * scale_f; cs.shape = cap; cs.position.y = 0.75 * scale_f; add_child(cs)
 	pinto = PintoModel.new(); add_child(pinto); pinto.scale = Vector3.ONE * scale_f
+	pinto.enable_tree()
 	pinto.apply_outfit(info["outfit"])
 	pinto.set_weapon(info["weapon"], {"laser": "laser" if info.get("laser", false) else "none", "paint": "midnight" if info.get("boss", false) else "factory"})
 	agent = NavigationAgent3D.new(); agent.path_desired_distance = 0.6; agent.target_desired_distance = 0.8; agent.radius = 0.4 * scale_f; agent.height = 1.5 * scale_f
@@ -110,12 +112,18 @@ func _physics_process(delta: float) -> void:
 	var tilt: float = stagger * 2.0
 	pinto.rotation.x = -tilt * 0.35
 	var hv := Vector2(velocity.x, velocity.z).length()
-	if hv > 0.5:
+	var back := false; var leg_yaw := 0.0
+	if hv > 0.3:
 		var fwd := Vector3(sin(pinto.rotation.y), 0, cos(pinto.rotation.y)) * -1.0
-		var back := Vector3(velocity.x, 0, velocity.z).normalized().dot(fwd) < -0.3
-		pinto.play("run", false, hv / 4.5 * (-1.0 if back else 1.0))
-	else:
-		pinto.play("idle")
+		var dv := Vector3(velocity.x, 0, velocity.z).normalized()
+		var ang := atan2(fwd.cross(dv).y, fwd.dot(dv))
+		back = absf(ang) > PI * 0.6
+		leg_yaw = wrapf(ang + PI, -PI, PI) if back else ang
+	pinto.locomote(hv / scale_f, back, "ground", leg_yaw)
+	if alert and player:
+		var aim_from := global_position + Vector3(0, 1.0 * scale_f, 0)
+		var aim_to := player.global_position + Vector3(0, 0.9, 0)
+		pinto.set_aim_pitch(atan2(aim_to.y - aim_from.y, Vector2(aim_to.x - aim_from.x, aim_to.z - aim_from.z).length()))
 	# shooting
 	if not alert or player.dead: 
 		if laser: laser.visible = false
@@ -206,6 +214,7 @@ func _best_cover(ppos: Vector3, pref: float) -> Vector3:
 func _shoot() -> void:
 	var a := pinto.muzzle_pos(burst_left % max(1, pinto.muzzles.size()))
 	pinto.flash(burst_left)
+	pinto.anim_fire()
 	var snd: String = Game.WEAPONS[info["weapon"]]["sound"]
 	if snd == "pistol_shot" and randf() < 0.5: snd = "pistol_alt"
 	elif snd == "smg_shot" and burst_left % 3 == 0: snd = "smg_burst_alt"
@@ -245,20 +254,42 @@ func take_damage(dmg: float, pos: Vector3, dir: Vector3, head := false) -> void:
 	FX.blood_hit(pos, dir)
 	Sfx.play3d("flesh_hit", pos, -2.0, 0.15)
 	if not type.begins_with("boss") or dmg > 100.0: stagger = 0.18
+	last_dmg = dmg
+	if hp - 0.0 > 0.0: pinto.anim_hit()
 	velocity += dir * (1.5 if not type.begins_with("boss") else 0.3)
 	if hp <= 0.0: die(dir, head)
 
 func die(dir: Vector3, head := false) -> void:
 	dead = true
-	var center := global_position + Vector3(0, 0.9 * scale_f, 0)
+	var instant := head or last_dmg >= 150.0 or type.begins_with("boss") and last_dmg >= 400.0
+	if laser: laser.visible = false
+	_drop_guns(dir)
+	emit_signal("killed", self, "")
+	if instant:
+		_burst(global_position + Vector3(0, 0.9 * scale_f, 0), head)
+		queue_free(); return
+	collision_layer = 0; collision_mask = 1
+	pinto.anim_die()
+	FX.blood_hit(global_position + Vector3(0, 0.9 * scale_f, 0), dir)
+	Sfx.play3d("body_fall", global_position, -4.0, 0.1)
+	var tw := create_tween(); tw.tween_property(self, "global_position", global_position + Vector3(dir.x, 0, dir.z).normalized() * 0.6, 0.5).set_ease(Tween.EASE_OUT)
+	await get_tree().create_timer(1.05, false).timeout
+	if not is_instance_valid(self): return
+	_burst(global_position + Vector3(0, 0.4 * scale_f, 0), false)
+	queue_free()
+
+func _burst(center: Vector3, head: bool) -> void:
 	FX.blood_burst(center, scale_f * (1.4 if head else 1.0))
 	FX.gibs(center, skin_mat, cloth_mat, scale_f)
 	Sfx.play3d("splat_cartoon", center, 2.0, 0.1)
 	Sfx.play3d("rip_flesh", center, -2.0, 0.15)
 	Sfx.play3d("squish", center, -4.0, 0.2)
 	FX.cam_shake = max(FX.cam_shake, 0.25)
-	# hat / weapon fly off as debris
+
+func _drop_guns(dir: Vector3) -> void:
+	# weapon flies off as debris
 	for g in pinto.guns:
+		if g.get_child_count() == 0: continue
 		var rb := RigidBody3D.new(); rb.collision_layer = 8; rb.collision_mask = 1
 		var gm = g.get_child(0)
 		gm.owner = null; g.remove_child(gm); rb.add_child(gm); gm.transform = Transform3D.IDENTITY
@@ -266,5 +297,3 @@ func die(dir: Vector3, head := false) -> void:
 		level.add_child(rb); rb.global_transform = g.global_transform
 		rb.linear_velocity = dir * 3.0 + Vector3(randf_range(-2, 2), 5.0, randf_range(-2, 2)); rb.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
 		var tm := rb.create_tween(); tm.tween_interval(8.0); tm.tween_callback(rb.queue_free)
-	emit_signal("killed", self, "")
-	queue_free()

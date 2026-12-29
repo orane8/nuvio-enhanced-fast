@@ -42,13 +42,14 @@ func _ready() -> void:
 	collision_layer = 2; collision_mask = 1 | 4
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.36; cap.height = 1.5; cs.shape = cap; cs.position.y = 0.75; add_child(cs)
 	pinto = PintoModel.new(); add_child(pinto)
+	pinto.enable_tree()
 	pinto.apply_outfit(Game.data["wardrobe"])
 	pivot = Node3D.new(); pivot.top_level = true; add_child(pivot)
 	pitch_node = Node3D.new(); pivot.add_child(pitch_node); pitch_node.position = Vector3(0, 1.45, 0)
 	arm = SpringArm3D.new(); arm.spring_length = 2.5; arm.margin = 0.2; arm.collision_mask = 1; pitch_node.add_child(arm)
 	var sh := SphereShape3D.new(); sh.radius = 0.25; arm.shape = sh
 	arm.position = Vector3(0.55, -0.05, 0)
-	cam = Camera3D.new(); arm.add_child(cam); cam.current = true; cam.far = 400.0; cam.fov = float(Game.dev["fov"])
+	cam = Camera3D.new(); arm.add_child(cam); cam.current = true; cam.near = 0.03; cam.far = 1500.0; cam.fov = float(Game.dev["fov"])
 	arm.add_excluded_object(get_rid())
 	weapons = []
 	for w in Game.WEAPON_ORDER:
@@ -62,6 +63,7 @@ func equip(i: int) -> void:
 	var id: String = weapons[widx]
 	stats = Game.weapon_stats(id)
 	pinto.set_weapon(id, Game.data["attachments"][id])
+	pinto.anim_reload_cancel()
 	reload_t = 0.0; cooldown = 0.25
 	Sfx.play("reload_pistol" if stats["hold"] == "pistol" else "reload_rifle", -8.0, 0.05, 1.6)
 	if level and level.hud: level.hud.on_weapon_changed()
@@ -89,12 +91,13 @@ func take_damage(amount: float, from: Vector3) -> void:
 	last_dmg_dir = (from - global_position).normalized()
 	FX.blood_hit(global_position + Vector3(0, 1.0, 0), -last_dmg_dir)
 	Sfx.play("flesh_hit", -6.0)
+	pinto.anim_hit()
 	if hp <= 0.0:
 		hp = 0.0; dead = true
 		Game.slowmo = 0.3
 		FX.blood_burst(global_position + Vector3(0, 0.9, 0), 0.6)
 		pinto.visible = true
-		var tw := create_tween(); tw.tween_property(pinto, "rotation:x", -PI / 2, 0.6)
+		pinto.anim_die(0)
 		emit_signal("died")
 
 func _physics_process(delta: float) -> void:
@@ -186,15 +189,20 @@ func _physics_process(delta: float) -> void:
 	pinto.transform.basis = face * tilt_b * Basis(Vector3.RIGHT, -recoil_kick * 0.05)
 	pinto.position.y = 0.55 * (model_tilt.length() / deg_to_rad(72.0)) * 0.6
 	recoil_kick = move_toward(recoil_kick, 0.0, delta * 8.0)
-	if not is_on_floor() or diving > 0.0: pinto.play("jump")
-	elif hv.length() > 0.6:
-		var fwd := (face * Vector3.FORWARD)
-		var back := Vector3(velocity.x, 0, velocity.z).normalized().dot(fwd) < -0.3
-		pinto.play("run", false, (hv.length() / 5.0) * (-1.0 if back else 1.0))
-		step_t -= delta
-		if step_t <= 0.0:
-			step_t = 0.33; Sfx.play3d("footstep_%d" % (randi() % 5), global_position, -14.0, 0.1)
-	else: pinto.play("idle")
+	var air := "dive" if diving > 0.0 else ("jump" if not is_on_floor() else "ground")
+	var back := false; var leg_yaw := 0.0
+	if hv.length() > 0.3:
+		var fwd := face * Vector3.FORWARD
+		var d := Vector3(velocity.x, 0, velocity.z).normalized()
+		var ang := atan2(fwd.cross(d).y, fwd.dot(d))
+		back = absf(ang) > PI * 0.6
+		leg_yaw = wrapf(ang + PI, -PI, PI) if back else ang
+		if is_on_floor() and diving <= 0.0 and hv.length() > 0.6:
+			step_t -= delta
+			if step_t <= 0.0:
+				step_t = clampf(1.6 / maxf(hv.length(), 1.0), 0.22, 0.45); Sfx.play3d("footstep_%d" % (randi() % 5), global_position, -14.0, 0.1)
+	pinto.locomote(hv.length() if air == "ground" else 0.0, back, air, leg_yaw if air == "ground" else 0.0)
+	pinto.set_aim_pitch(pitch + 0.06)
 	for lb in pinto.laser_beams: lb.visible = true
 	_update_cam(rd)
 
@@ -213,6 +221,8 @@ func _update_cam(rd: float) -> void:
 	else:
 		cam.h_offset = 0.0; cam.v_offset = 0.0
 	arm.spring_length = lerp(arm.spring_length, 2.1 if diving > 0.0 else 2.5, clamp(rd * 4.0, 0, 1))
+	var close := arm.get_hit_length() < 0.75
+	if pinto.visible == close and not dead: pinto.visible = not close
 
 func _start_dive(wish: Vector3) -> void:
 	if not is_on_floor() and diving > 0.0: return
@@ -229,6 +239,7 @@ func _start_reload() -> void:
 	var a: Array = ammo[id]
 	if reload_t > 0.0 or a[0] >= stats["mag"] or (a[1] <= 0 and not Game.dev["unlimited_ammo"]): return
 	reload_t = stats["reload"]
+	pinto.anim_reload(reload_t)
 	Sfx.play(stats["reload_sound"], -3.0, 0.03)
 
 func _finish_reload() -> void:
@@ -273,6 +284,7 @@ func _fire() -> void:
 	var mi := shot_i % pinto.muzzles.size(); shot_i += 1
 	var mpos := pinto.muzzle_pos(mi)
 	pinto.flash(mi)
+	pinto.anim_fire()
 	recoil_kick = min(recoil_kick + float(stats["recoil"]), 6.0)
 	pitch += deg_to_rad(float(stats["recoil"]) * 0.35)
 	yaw += deg_to_rad(randf_range(-0.3, 0.3) * float(stats["recoil"]))

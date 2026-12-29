@@ -10,7 +10,7 @@ var strafe := 1.0
 var dive_every := 0.0
 var shot_on_kill := ""
 var kill_shots := 0
-const OUT := "/workspace/bean-shooter/game/captures/"
+var OUT: String = (OS.get_environment("CAPTURE_OUT") if OS.get_environment("CAPTURE_OUT") != "" else "user://captures") + "/"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -36,7 +36,9 @@ func fresh_save() -> void:
 	Game.dev["unlimited_ammo"] = false; Game.dev["god"] = false; Game.dev["one_hit"] = false; Game.dev["fov"] = 70.0
 	Game.save_game()
 
+var manual := false
 func _physics_process(_d: float) -> void:
+	if manual: return
 	var lv := level()
 	if not pilot or lv == null or lv.player == null or lv.finished:
 		Game.bot = {}
@@ -116,6 +118,8 @@ func run() -> void:
 				main.current._pick_att(pr[0], pr[1], pr[0] + ":" + pr[1], 0, true)
 			await wait(0.5); print("SET DONE"); get_tree().quit()
 		"fps": await run_fps()
+		"animtest": await run_animtest()
+		"animvideo": await run_animvideo()
 
 func run_shots() -> void:
 	fresh_save()
@@ -440,4 +444,113 @@ func run_video() -> void:
 	spawn_front("thug", 2, 6.0)
 	pilot = true; await wait(3.4)
 	seg("end")
+	get_tree().quit()
+
+
+# ---------------------------------------------------------------- animation verification (Godot 4.6.3 fix)
+var side_cam: Camera3D
+func _side(on: bool, lv: Level, dist := 3.2, h := 1.1, ang := 1.57) -> void:
+	if side_cam == null:
+		side_cam = Camera3D.new(); side_cam.fov = 50.0; lv.add_child(side_cam)
+	if on:
+		var p := lv.player.global_position
+		var dirv := Vector3(sin(lv.player.yaw + ang), 0, cos(lv.player.yaw + ang))
+		side_cam.global_position = p + dirv * dist + Vector3(0, h, 0)
+		side_cam.look_at(p + Vector3(0, 0.75, 0), Vector3.UP)
+		side_cam.current = true
+	else:
+		lv.player.cam.current = true
+
+func _hold_level(lv: Level) -> void:
+	lv.phase = "test"; lv.spawn_queue.clear()
+	for x in lv.enemies: if is_instance_valid(x): x.queue_free()
+	lv.enemies.clear()
+
+func run_animtest() -> void:
+	manual = true
+	fresh_save(); Game.dev["god"] = true
+	if OS.get_environment("RIFLE") != "": Game.data["owned_weapons"] = ["harvester"]
+	main.start_stage(0); await wait(3.0)
+	var lv := level(); _hold_level(lv)
+	lv.hud.visible = OS.get_environment("NOHUD") == ""
+	var p: Player = lv.player
+	p.pitch = -0.08
+	await wait(1.5); await shot("a_idle")
+	_side(true, lv); await shot("a_idle_side"); _side(false, lv)
+	Game.bot = {"move": Vector2(0, -0.3)}; await wait(1.2); await shot("a_walk")
+	_side(true, lv); await wait(0.1); await shot("a_walk_side"); await wait(0.17); await shot("a_walk_side2"); _side(false, lv)
+	Game.bot = {"move": Vector2(0, -1)}; await wait(1.0); await shot("a_run")
+	_side(true, lv); await wait(0.05); await shot("a_run_side"); await wait(0.09); await shot("a_run_side2"); _side(false, lv)
+	Game.bot = {"move": Vector2(1, 0)}; await wait(1.0); await shot("a_strafe")
+	Game.bot = {"fire": true}; await wait(0.5); await shot("a_fire")
+	_side(true, lv, 3.0, 1.2, 0.9); await wait(0.05); await shot("a_fire_side"); _side(false, lv)
+	Game.bot = {}; await wait(0.2); Game.press("reload"); await wait(0.5); await shot("a_reload")
+	_side(true, lv, 3.0, 1.2, 0.9); await wait(0.4); await shot("a_reload_side"); _side(false, lv)
+	await wait(1.5)
+	Game.bot = {"move": Vector2(-1, 0)}; Game.press("dive"); await wait(0.12); await shot("a_dive")
+	await wait(1.5); Game.bot = {}
+	Game.press("jump"); await wait(0.25); await shot("a_jump")
+	await wait(1.0)
+	# enemies: move, shoot, hit, die
+	var es := spawn_front("gunner", 1, 7.0) + spawn_front("heavy", 1, 10.0)
+	await wait(2.0); await shot("e_move")
+	_side(true, lv, 7.0, 1.6, 0.6); await wait(0.05); await shot("e_move_side"); _side(false, lv)
+	for e in es:
+		if is_instance_valid(e): e.queue_free()
+	await wait(0.2)
+	p.global_position = Vector3(-12, 0.1, -6); p.yaw = -PI / 2; p.velocity = Vector3.ZERO
+	await wait(0.3)
+	var fwd := Vector3(-sin(p.yaw), 0, -cos(p.yaw))
+	var e0: Enemy = lv.spawn_enemy("thug", p.global_position + fwd * 4.5)
+	e0.global_position = p.global_position + fwd * 4.5
+	e0.set_physics_process(false); e0.pinto.rotation.y = p.yaw + PI
+	await wait(0.6)
+	var right := Vector3(fwd.z, 0, -fwd.x)
+	if side_cam == null:
+		side_cam = Camera3D.new(); side_cam.fov = 50.0; lv.add_child(side_cam)
+	side_cam.global_position = e0.global_position + right * 3.6 - fwd * 1.2 + Vector3(0, 1.3, 0)
+	side_cam.look_at(e0.global_position + Vector3(0, 0.6, 0), Vector3.UP); side_cam.current = true
+	await shot("e_idle")
+	e0.take_damage(30.0, e0.global_position + Vector3(0, 1, 0), fwd); await wait(0.12); await shot("e_hit")
+	await wait(0.5)
+	e0.take_damage(60.0, e0.global_position + Vector3(0, 1, 0), fwd)
+	await wait(0.2); await shot("e_death_1")
+	await wait(0.3); await shot("e_death_2")
+	await wait(0.35); await shot("e_death_3")
+	await wait(0.3); await shot("e_death_4")
+	await wait(0.3); await shot("e_death_5")
+	get_tree().quit()
+
+
+func run_animvideo() -> void:
+	manual = true
+	fresh_save(); Game.dev["god"] = true
+	Game.data["owned_weapons"] = ["kernel9", "harvester"]
+	main.start_stage(0); await wait(2.6)
+	var lv := level(); _hold_level(lv)
+	var p: Player = lv.player
+	p.global_position = Vector3(-14, 0.1, -6); p.yaw = -PI / 2; p.pitch = -0.1
+	Game.bot = {}; await wait(1.0)
+	Game.bot = {"move": Vector2(0, -0.3)}; await wait(1.6)           # walk
+	Game.bot = {"move": Vector2(0, -1)}; await wait(1.4)             # run
+	Game.bot = {"move": Vector2(1, -0.2)}; await wait(1.0)           # strafe run
+	Game.bot = {}
+	var es := spawn_front("thug", 2, 9.0) + spawn_front("gunner", 1, 12.0)
+	await wait(1.0)
+	manual = false; pilot = true
+	await _wait_kills(lv, 2, 6.0)
+	pilot = false; manual = true; Game.bot = {}
+	Game.press("reload"); await wait(1.6)
+	Game.bot = {"move": Vector2(-1, 0)}; Game.press("dive"); await wait(0.9)
+	Game.bot = {}; await wait(0.4)
+	manual = false; pilot = true
+	await _wait_kills(lv, 1, 4.0)
+	await wait(1.2)
+	pilot = false; manual = true; Game.bot = {}
+	Game.bot = {"weapon": "harvester"}; await wait(0.3); Game.bot = {}
+	var es2 := spawn_front("heavy", 1, 8.0)
+	await wait(0.6)
+	manual = false; pilot = true
+	await _wait_kills(lv, 1, 4.0)
+	await wait(1.4)
 	get_tree().quit()
