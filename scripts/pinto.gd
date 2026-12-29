@@ -158,12 +158,13 @@ func set_weapon(id: String, att: Dictionary) -> void:
 	for s in sides:
 		var ba := BoneAttachment3D.new(); ba.bone_name = s; skel.add_child(ba)
 		var g := build_gun(id, att); ba.add_child(g)
+		if proc: g.scale = Vector3.ONE * (1.35 if info["hold"] == "pistol" else 1.12)   # chunky Killer-Bean-style guns in gameplay
 		guns.append(ba); muzzles.append(g.get_node("Muzzle"))
 		var lb = g.get_node_or_null("LaserBeam")
 		if lb: laser_beams.append(lb)
 		# muzzle flash sprite
 		var fl := Sprite3D.new(); fl.name = "Flash"; fl.texture = load("res://assets/fx/muzzle_%d.png" % (randi() % 2))
-		fl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; fl.pixel_size = 0.0016 if id != "podrocket" else 0.003; fl.shaded = false
+		fl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; fl.pixel_size = (0.0024 if info["hold"] == "pistol" else 0.003) if id != "podrocket" else 0.0036; fl.shaded = false
 		fl.modulate = Color(1, 0.9, 0.7); fl.visible = false; fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.get_node("Muzzle").add_child(fl)
 		var ol := OmniLight3D.new(); ol.name = "FlashLight"; ol.light_color = Color(1, 0.7, 0.35); ol.omni_range = 3.5; ol.light_energy = 0.0; ol.shadow_enabled = false
@@ -174,6 +175,7 @@ func set_weapon(id: String, att: Dictionary) -> void:
 func flash(i: int) -> void:
 	if muzzles.is_empty(): return
 	var m: Node3D = muzzles[i % muzzles.size()]
+	if proc: proc.kick[i % 2] = 1.0
 	var fl: Sprite3D = m.get_node("Flash")
 	fl.visible = true; fl.rotation.z = randf() * TAU; fl.scale = Vector3.ONE * randf_range(0.8, 1.25)
 	var ol: OmniLight3D = m.get_node("FlashLight"); ol.light_energy = 3.0
@@ -192,7 +194,7 @@ func muzzle_pos(i: int) -> Vector3:
 	return muzzles[i % muzzles.size()].global_position
 
 func play(state: String, force := false, speed := 1.0) -> void:
-	if tree != null: return
+	if proc != null: return
 	var n := state
 	if state in ["idle", "run", "jump"]: n = state + "_" + hold
 	if n == cur_anim and not force:
@@ -312,114 +314,128 @@ func _sync_parts() -> void:
 			var src: Array = r.get_meta("src_surf")
 			for i in src.size():
 				r.set_surface_override_material(i, mi.get_surface_override_material(src[i]))
+	if not joint_caps.is_empty(): _refresh_caps()
 
-func _anim_node(n: String) -> AnimationNodeAnimation:
-	var a := AnimationNodeAnimation.new(); a.animation = n; return a
-
-func _track_prefix() -> String:
-	var a := anim.get_animation("idle_pistol")
-	for i in a.get_track_count():
-		var p := String(a.track_get_path(i))
-		if p.ends_with(":body"): return p.trim_suffix("body")
-	return "Skeleton3D:"
+## Gameplay animation: procedural pose driver (see pinto_proc.gd). The menu / wardrobe keep the baked clips.
+var proc: PintoProc
+var fall := 0.0: set = _set_fall
+var _fall_axis := Vector3.RIGHT
 
 func enable_tree() -> void:
-	if tree != null: return
+	if proc != null: return
 	tree_enabled = true
-	if _speeds.is_empty() and FileAccess.file_exists("res://assets/characters/pinto_anim_speeds.json"):
-		_speeds = JSON.parse_string(FileAccess.open("res://assets/characters/pinto_anim_speeds.json", FileAccess.READ).get_as_text())
-	for n in ["idle_pistol", "walk_pistol", "run_pistol", "jump_pistol", "dive_pistol", "idle_rifle", "walk_rifle", "run_rifle", "jump_rifle", "dive_rifle"]:
-		var an := anim.get_animation(n)
-		if an: an.loop_mode = Animation.LOOP_LINEAR
-	var pre := _track_prefix()
-	var bt := AnimationNodeBlendTree.new()
-	var sel := func(nm: String, a: String, b: String) -> void:
-		var t := AnimationNodeTransition.new(); t.input_count = 2; t.set_input_name(0, "pistol"); t.set_input_name(1, "rifle"); t.xfade_time = 0.12
-		bt.add_node(nm, t); bt.add_node(nm + "_a", _anim_node(a)); bt.add_node(nm + "_b", _anim_node(b))
-		bt.connect_node(nm, 0, nm + "_a"); bt.connect_node(nm, 1, nm + "_b")
-	for h in ["pistol", "rifle"]:
-		var bs := AnimationNodeBlendSpace1D.new(); bs.min_space = 0.0; bs.max_space = 3.0
-		bs.add_blend_point(_anim_node("idle_" + h), 0.0)
-		bs.add_blend_point(_anim_node("walk_" + h), float(_speeds.get("walk_" + h, 0.75)))
-		bs.add_blend_point(_anim_node("run_" + h), float(_speeds.get("run_" + h, 2.0)))
-		bt.add_node("loco_" + h, bs)
-	var hold := AnimationNodeTransition.new(); hold.input_count = 2; hold.set_input_name(0, "pistol"); hold.set_input_name(1, "rifle"); hold.xfade_time = 0.12
-	bt.add_node("hold", hold); bt.connect_node("hold", 0, "loco_pistol"); bt.connect_node("hold", 1, "loco_rifle")
-	bt.add_node("loco_ts", AnimationNodeTimeScale.new()); bt.connect_node("loco_ts", 0, "hold")
-	sel.call("jump_sel", "jump_pistol", "jump_rifle")
-	sel.call("dive_sel", "dive_pistol", "dive_rifle")
-	var air := AnimationNodeTransition.new(); air.input_count = 3; air.set_input_name(0, "ground"); air.set_input_name(1, "jump"); air.set_input_name(2, "dive"); air.xfade_time = 0.12
-	bt.add_node("air", air); bt.connect_node("air", 0, "loco_ts"); bt.connect_node("air", 1, "jump_sel"); bt.connect_node("air", 2, "dive_sel")
-	var arms := []
-	for b in ["upperarm.L", "forearm.L", "hand.L", "upperarm.R", "forearm.R", "hand.R", "Socket_L", "Socket_R"]: arms.append(NodePath(pre + b))
-	var chain := "air"
-	for spec in [["reload", "reload_sel", "reload_pistol", "reload_rifle", arms + []], ["fire", "fire_sel", "fire_pistol", "fire_rifle", arms + []],
-			["hit", "hit_sel", "hit_pistol", "hit_rifle", arms + [NodePath(pre + "body")]]]:
-		sel.call(spec[1], spec[2], spec[3])
-		bt.add_node(spec[0] + "_ts", AnimationNodeTimeScale.new()); bt.connect_node(spec[0] + "_ts", 0, spec[1])
-		var o := AnimationNodeOneShot.new(); o.fadein_time = 0.06; o.fadeout_time = 0.12; o.filter_enabled = true
-		for p in spec[4]: o.set_filter_path(p, true)
-		bt.add_node(spec[0], o); bt.connect_node(spec[0], 0, chain); bt.connect_node(spec[0], 1, spec[0] + "_ts")
-		chain = spec[0]
-	var dsel := AnimationNodeTransition.new(); dsel.input_count = 2; dsel.set_input_name(0, "a"); dsel.set_input_name(1, "b")
-	bt.add_node("death_sel", dsel); bt.add_node("death_a", _anim_node("death_a")); bt.add_node("death_b", _anim_node("death_b"))
-	bt.connect_node("death_sel", 0, "death_a"); bt.connect_node("death_sel", 1, "death_b")
-	var life := AnimationNodeTransition.new(); life.input_count = 2; life.set_input_name(0, "alive"); life.set_input_name(1, "dead"); life.xfade_time = 0.1
-	bt.add_node("life", life); bt.connect_node("life", 0, chain); bt.connect_node("life", 1, "death_sel")
-	bt.connect_node("output", 0, "life")
-	tree = AnimationTree.new(); tree.name = "AnimTree"
-	model.add_child(tree)
-	tree.root_node = tree.get_path_to(anim.get_node(anim.root_node))
-	tree.anim_player = tree.get_path_to(anim)
-	tree.tree_root = bt
-	tree.active = true
-	aim_mod = PintoAim.new(); skel.add_child(aim_mod)
+	anim.stop(); anim.active = false
+	# longer, thicker arms and slightly bigger hands so the bean visibly holds his guns
+	for key in parts:
+		for r in parts[key]:
+			var bn: String = (r.get_parent() as BoneAttachment3D).bone_name
+			if bn.begins_with("upperarm") or bn.begins_with("forearm"): r.scale = Vector3(1.5, PintoProc.ARM_LEN, 1.5)
+			elif bn.begins_with("hand"): r.scale = Vector3.ONE * 1.3
+	_add_joint_caps()
+	proc = PintoProc.new(); proc.name = "PintoProc"; skel.add_child(proc)
 	_set_hold()
 
-func _set_hold() -> void:
-	if tree == null: return
-	var h := "rifle" if hold == "rifle" else "pistol"
-	for n in ["hold", "jump_sel", "dive_sel", "reload_sel", "fire_sel", "hit_sel"]:
-		tree.set("parameters/%s/transition_request" % n, h)
+## round skin-coloured caps on shoulders, elbows and wrists hide the seams between the rigid arm pieces
+var joint_caps: Array = []
+func _add_joint_caps() -> void:
+	for side in ["L", "R"]:
+		for spec in [["upperarm." + side, 0.062], ["forearm." + side, 0.056], ["hand." + side, 0.05]]:
+			var ba := BoneAttachment3D.new(); ba.bone_name = spec[0]; skel.add_child(ba)
+			var mi := MeshInstance3D.new(); var sm := SphereMesh.new()
+			sm.radius = spec[1]; sm.height = spec[1] * 2.0; sm.radial_segments = 16; sm.rings = 8
+			mi.mesh = sm; ba.add_child(mi)
+			joint_caps.append(mi)
+	_refresh_caps()
 
-## speed in m/s (already divided by model scale by the caller), back = moving backwards, air = "ground"/"jump"/"dive"
+## caps take the material of the arm piece on the same bone (follows the wardrobe skin colour)
+func _refresh_caps() -> void:
+	for mi in joint_caps:
+		var bn: String = (mi.get_parent() as BoneAttachment3D).bone_name
+		if bn.begins_with("hand"): bn = bn.replace("hand", "forearm")
+		var r = _piece_on_bone("Pinto_Base", bn)
+		if r == null: continue
+		var mr: MeshInstance3D = r
+		var best: Material = null; var best_n := -1
+		for i in mr.mesh.get_surface_count():
+			var n: int = mr.mesh.surface_get_array_len(i)
+			if n > best_n:
+				best_n = n
+				best = mr.get_surface_override_material(i) if mr.get_surface_override_material(i) else mr.mesh.surface_get_material(i)
+		mi.material_override = best
+
+func _piece_on_bone(mesh_name: String, bone: String):
+	for r in parts.get(mesh_name, []):
+		if (r.get_parent() as BoneAttachment3D).bone_name == bone: return r
+	return null
+
+func _set_hold() -> void:
+	if proc == null: return
+	proc.hold = hold
+	proc.gun_node = String(Game.WEAPONS[weapon_id]["node"]) if weapon_id != "" else ""
+	proc.gun_scale = 1.35 if hold == "pistol" else 1.12
+
+## speed in model units/s (already divided by model scale by the caller), back = moving backwards,
+## air = "ground"/"jump"/"dive", leg_yaw = movement direction relative to facing (folded when back)
 func locomote(speed: float, back := false, air := "ground", leg_yaw := 0.0) -> void:
-	if tree == null: return
-	var run_n := float(_speeds.get("run_" + ("rifle" if hold == "rifle" else "pistol"), 2.0))
-	var bp := clampf(speed, 0.0, run_n)
-	var ts := 1.0
-	if speed > run_n: ts = minf(speed / run_n, 2.4)
-	tree.set("parameters/loco_" + ("rifle" if hold == "rifle" else "pistol") + "/blend_position", bp)
-	tree.set("parameters/loco_ts/scale", -ts if back else ts)
-	tree.set("parameters/air/transition_request", air)
-	if aim_mod: aim_mod.leg_yaw = lerp_angle(aim_mod.leg_yaw, leg_yaw, 0.25)
+	if proc == null: return
+	proc.speed = speed
+	proc.move_ang = wrapf(leg_yaw + PI, -PI, PI) if back else leg_yaw
+	proc.air = air
 
 func set_aim_pitch(p: float) -> void:
-	if aim_mod: aim_mod.pitch = p
+	if proc == null: return
+	var f := global_transform.basis * Vector3(0, 0, -1)
+	f.y = 0.0
+	f = f.normalized() if f.length() > 0.01 else Vector3(0, 0, -1)
+	proc.aim_world = (f * cos(p) + Vector3.UP * sin(p)).normalized()
+
+func set_aim_world(d: Vector3) -> void:
+	if proc: proc.aim_world = d.normalized()
 
 func anim_fire() -> void:
-	if tree == null or _dead: return
-	tree.set("parameters/fire_ts/scale", 2.2 if hold == "pistol" else 2.6)
-	tree.set("parameters/fire/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	if proc and hold != "pistol" and weapon_id == "legume12": proc.pump = 1.0
 
 func anim_reload(duration: float) -> void:
-	if tree == null or _dead: return
-	var a := anim.get_animation("reload_" + ("rifle" if hold == "rifle" else "pistol"))
-	tree.set("parameters/reload_ts/scale", (a.length / maxf(duration, 0.2)) if a else 1.0)
-	tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	if proc == null or _dead: return
+	proc.reload_len = duration; proc.reload_p = 0.0
 
 func anim_reload_cancel() -> void:
-	if tree: tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	if proc: proc.reload_p = -1.0
 
 func anim_hit() -> void:
-	if tree == null or _dead: return
-	if tree.get("parameters/hit/active"): return
-	tree.set("parameters/hit_ts/scale", 1.4)
-	tree.set("parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	if proc == null or _dead: return
+	proc.hit_t = 1.0; proc.hit_side = 1.0 if randf() < 0.5 else -1.0
 
 func anim_die(which := -1) -> void:
-	if tree == null: return
+	var back := global_transform.basis * Vector3(0, 0, 1)
+	if which == 1 or (which < 0 and randf() < 0.35): back = -back
+	anim_die_dir(back)
+
+## falls over toward world direction d over ~0.6 s (gravity ease + a small bounce), then lies there
+func anim_die_dir(d: Vector3) -> void:
+	if _dead: return
 	_dead = true
-	if aim_mod: aim_mod.pitch = 0.0; aim_mod.leg_yaw = 0.0
-	tree.set("parameters/death_sel/transition_request", "a" if (which == 0 or (which < 0 and randf() < 0.5)) else "b")
-	tree.set("parameters/life/transition_request", "dead")
+	if proc: proc.dead = true; proc.reload_p = -1.0
+	var local := (model.global_transform.basis.orthonormalized().inverse() * d)
+	local.y = 0.0
+	if local.length() < 0.01: local = Vector3(0, 0, -1)
+	local = local.normalized().rotated(Vector3.UP, randf_range(-0.35, 0.35))
+	_fall_axis = Vector3.UP.cross(local).normalized()
+	var tw := create_tween()
+	tw.tween_property(self, "fall", 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "fall", 0.9, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "fall", 1.0, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+func _set_fall(v: float) -> void:
+	fall = v
+	if model == null: return
+	model.transform = Transform3D(Basis(Vector3.UP, PI) * Basis(_fall_axis, v * PI * 0.5), Vector3(0, 0.2 * v, 0))
+
+## dead bodies: fade out (per-instance transparency works on the mobile renderer) and sink a little
+func fade_out(t := 1.0) -> Tween:
+	var tw := create_tween().set_parallel(true)
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if gi.visible: tw.tween_property(gi, "transparency", 1.0, t)
+	tw.tween_property(self, "position:y", position.y - 0.25, t)
+	return tw

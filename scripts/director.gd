@@ -121,6 +121,7 @@ func run() -> void:
 		"animtest": await run_animtest()
 		"compare": await run_compare()
 		"aftervideo": await run_aftervideo()
+		"posetest": await run_posetest()
 		"cityview": await run_cityview()
 		"animvideo": await run_animvideo()
 
@@ -647,4 +648,67 @@ func run_aftervideo() -> void:
 	pilot = true; await wait(6.5)
 	pilot = false; Game.bot = {}
 	await wait(0.6)
+	get_tree().quit()
+
+
+## close-up pose check for every hold type (gameplay camera + side camera): run, fire, dive, enemy death
+func run_posetest() -> void:
+	await wait(0.5)
+	manual = true
+	fresh_save(); Game.add_money(4000); Game.dev["god"] = true; Game.data["unlocked"] = 3
+	Game.data["owned_weapons"] = ["kernel9", "legume12", "harvester"]
+	var only := OS.get_environment("POSE_ONLY")
+	for w in ["kernel9", "legume12", "harvester"]:
+		if only != "" and only != w: continue
+		main.start_stage(2); await wait(1.5)
+		var lv := level(); _hold_level(lv); side_cam = null
+		var p: Player = lv.player
+		p.equip(p.weapons.find(w)); await wait(0.4)
+		Game.bot = {"move": Vector2(0, -1)}; await wait(1.2)
+		await shot("pt_%s_run" % w)
+		print("CAMDBG run ", p.cam.global_position - p.global_position, " len=", p.cam_len, " side=", p.cam_side, " yaw=", p.yaw)
+		_side(true, lv, 3.0, 1.0, 1.57); await shot("pt_%s_runside" % w); _side(false, lv)
+		Game.bot = {"move": Vector2(1, 0)}; await wait(0.8)
+		_side(true, lv, 3.0, 1.0, 0.0); await shot("pt_%s_strafe_front" % w); _side(false, lv)
+		Game.bot = {}; await wait(0.8)
+		await shot("pt_%s_idle" % w)
+		print("CAMDBG idle ", p.cam.global_position - p.global_position, " len=", p.cam_len, " side=", p.cam_side, " yaw=", p.yaw)
+		Game.bot = {"fire": true}; await wait(0.05); await shot("pt_%s_fire" % w); await wait(0.25); await shot("pt_%s_fire2" % w)
+		Game.bot = {"move": Vector2(0, -1)}; Game.press("dive"); await wait(0.35); await shot("pt_%s_dive" % w)
+		_side(true, lv, 3.0, 1.0, 1.57); await shot("pt_%s_diveside" % w); _side(false, lv)
+		Game.bot = {}; await wait(1.5)
+	if only == "docks":
+		main.start_stage(2); await wait(1.0)
+		var lv3 := level(); var p3: Player = lv3.player
+		p3.equip(p3.weapons.find("harvester"))
+		Game.bot = {"move": Vector2(0, -1)}
+		for k in 6:
+			await wait(0.25); print("DBG walk ", p3.global_position, " cam=", p3.cam.global_position, " vis=", p3.pinto.visible, " len=", p3.cam_len, " side=", p3.cam_side, " rise=", p3.cam_rise)
+		Game.bot = {}; manual = false
+		spawn_front("gunner", 2, 9.0); spawn_front("thug", 2, 7.0)
+		pilot = true
+		for k in 24:
+			await wait(0.25); print("DBG pilot ", p3.global_position, " cam=", p3.cam.global_position, " vis=", p3.pinto.visible, " len=", p3.cam_len, " side=", p3.cam_side, " rise=", p3.cam_rise)
+			if k == 12: await shot("dbg_docks")
+		get_tree().quit(); return
+	if only == "" or only == "death":
+		main.start_stage(0); await wait(1.5)
+		var lv2 := level(); _hold_level(lv2); side_cam = null
+		var es := spawn_front("thug", 1, 5.0)
+		await wait(1.0)
+		var e: Enemy = es[0]
+		e.last_dmg = 30.0; e.hp = 0.0
+		var ep := e.global_position
+		e.die(Vector3(0, 0, -1).rotated(Vector3.UP, lv2.player.yaw))
+		await wait(0.2); await shot("pt_death_0")
+		await wait(0.5); await shot("pt_death_1")
+		_side(false, lv2)
+		side_cam = Camera3D.new(); side_cam.fov = 50.0; lv2.add_child(side_cam)
+		side_cam.global_position = ep + Vector3(0, 1.2, 0) + Vector3(1, 0, 0).rotated(Vector3.UP, lv2.player.yaw) * 3.5
+		side_cam.look_at(ep + Vector3(0, 0.3, 0), Vector3.UP); side_cam.current = true
+		await wait(0.1); await shot("pt_death_side")
+		lv2.player.cam.current = true
+		await wait(1.5); await shot("pt_death_2")
+		await wait(2.4); await shot("pt_death_3")
+		await wait(1.2); await shot("pt_death_4")
 	get_tree().quit()

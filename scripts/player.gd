@@ -7,7 +7,7 @@ var level: Node
 var pinto: PintoModel
 var pivot: Node3D
 var pitch_node: Node3D
-var arm: SpringArm3D
+var arm: Node3D
 var cam: Camera3D
 var yaw := 0.0
 var pitch := -0.08
@@ -37,6 +37,15 @@ var model_tilt := Vector3.ZERO
 var last_dmg_dir := Vector3.ZERO
 var hurt_flash := 0.0
 var aim_point := Vector3.ZERO
+const CAM_SIDE := 1.0     # over the right shoulder
+const CAM_UP := 0.05
+const CAM_DIST := 2.75
+var cam_probe: SphereShape3D
+var cam_len := CAM_DIST
+var cam_side := CAM_SIDE
+var cam_rise := 0.0
+var cam_excl: Array = []
+var cam_excl_ready := false
 
 func _ready() -> void:
 	collision_layer = 2; collision_mask = 1 | 4
@@ -46,11 +55,10 @@ func _ready() -> void:
 	pinto.apply_outfit(Game.data["wardrobe"])
 	pivot = Node3D.new(); pivot.top_level = true; add_child(pivot)
 	pitch_node = Node3D.new(); pivot.add_child(pitch_node); pitch_node.position = Vector3(0, 1.45, 0)
-	arm = SpringArm3D.new(); arm.spring_length = 2.5; arm.margin = 0.2; arm.collision_mask = 1; pitch_node.add_child(arm)
-	var sh := SphereShape3D.new(); sh.radius = 0.25; arm.shape = sh
-	arm.position = Vector3(0.55, -0.05, 0)
+	# over-the-shoulder rig: the camera position is solved by sphere casts in _update_cam (see _cam_cast)
+	arm = Node3D.new(); pitch_node.add_child(arm)
+	cam_probe = SphereShape3D.new(); cam_probe.radius = 0.22
 	cam = Camera3D.new(); arm.add_child(cam); cam.current = true; cam.near = 0.03; cam.far = 1500.0; cam.fov = float(Game.dev["fov"])
-	arm.add_excluded_object(get_rid())
 	weapons = []
 	for w in Game.WEAPON_ORDER:
 		if Game.is_owned(w): weapons.append(w)
@@ -202,7 +210,9 @@ func _physics_process(delta: float) -> void:
 			if step_t <= 0.0:
 				step_t = clampf(1.6 / maxf(hv.length(), 1.0), 0.22, 0.45); Sfx.play3d("footstep_%d" % (randi() % 5), global_position, -14.0, 0.1)
 	pinto.locomote(hv.length() if air == "ground" else 0.0, back, air, leg_yaw if air == "ground" else 0.0)
-	pinto.set_aim_pitch(pitch + 0.06)
+	# the guns aim where the crosshair is (a point 25 m down the camera ray)
+	var aim_tgt := cam.global_position - cam.global_transform.basis.z * 25.0
+	pinto.set_aim_world(aim_tgt - (global_position + Vector3(0, 1.0, 0)))
 	for lb in pinto.laser_beams: lb.visible = true
 	_update_cam(rd)
 
@@ -220,9 +230,45 @@ func _update_cam(rd: float) -> void:
 		FX.cam_shake = max(0.0, shake - rd * 2.0)
 	else:
 		cam.h_offset = 0.0; cam.v_offset = 0.0
-	arm.spring_length = lerp(arm.spring_length, 2.1 if diving > 0.0 else 2.5, clamp(rd * 4.0, 0, 1))
-	var close := arm.get_hit_length() < 0.75
+	# camera collision: head -> shoulder, then shoulder -> back, both as sphere casts against the level, so the
+	# camera never ends up inside crates, containers, AC units or walls; pulls in instantly, eases back out
+	var space := get_world_3d().direct_space_state
+	if not cam_excl_ready and level and level.get("geo") != null:
+		# invisible stage boundaries (docks pier edge etc.) stop the player but not the camera
+		cam_excl_ready = true
+		for sb in level.geo.get_children():
+			if sb is StaticBody3D:
+				for c in sb.get_children():
+					if c is MeshInstance3D and not c.visible: cam_excl.append(sb.get_rid()); break
+	var head := pitch_node.global_position
+	var b := pitch_node.global_transform.basis
+	var want_side := maxf(0.0, _cam_cast(space, head, head + b * Vector3(CAM_SIDE, CAM_UP, 0)).distance_to(head) - 0.06) / Vector2(CAM_SIDE, CAM_UP).length()
+	cam_side = want_side if want_side < cam_side else lerpf(cam_side, want_side, clampf(rd * 5.0, 0, 1))
+	var sh := head + b * Vector3(CAM_SIDE, CAM_UP, 0) * cam_side
+	var dist := (2.3 if diving > 0.0 else CAM_DIST)
+	var want_len := _cam_cast(space, sh, sh + b * Vector3(0, 0, dist)).distance_to(sh)
+	# backed against a wall: rise up and look down over his shoulder instead of ending up inside his head
+	var want_rise := 0.0
+	if want_len < 1.3:
+		var up_pt := _cam_cast(space, sh, sh + Vector3(0, 1.1, 0))
+		var up_len := _cam_cast(space, up_pt, up_pt + b * Vector3(0, 0, dist)).distance_to(up_pt)
+		if up_len > want_len + 0.3:
+			want_rise = up_pt.y - sh.y; want_len = up_len
+	cam_rise = lerpf(cam_rise, want_rise, clampf(rd * 6.0, 0, 1))
+	cam_len = want_len if want_len < cam_len else lerpf(cam_len, want_len, clampf(rd * 5.0, 0, 1))
+	var sh2 := sh + Vector3(0, cam_rise, 0)
+	cam.global_position = _cam_cast(space, sh, sh2) + b * Vector3(0, 0, cam_len) if cam_rise > 0.01 else sh + b * Vector3(0, 0, cam_len)
+	cam.rotation.x = -atan2(cam_rise, maxf(cam_len, 0.3)) * 0.8
+	var close := cam.global_position.distance_to(head) < 0.3
 	if pinto.visible == close and not dead: pinto.visible = not close
+
+func _cam_cast(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Vector3:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cam_probe; q.transform = Transform3D(Basis(), from); q.motion = to - from
+	q.collision_mask = 1; q.exclude = [get_rid()] + cam_excl
+	var r := space.cast_motion(q)
+	if r.is_empty(): return to
+	return from + (to - from) * r[0]
 
 func _start_dive(wish: Vector3) -> void:
 	if not is_on_floor() and diving > 0.0: return

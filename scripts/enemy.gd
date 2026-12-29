@@ -261,7 +261,8 @@ func take_damage(dmg: float, pos: Vector3, dir: Vector3, head := false) -> void:
 
 func die(dir: Vector3, head := false) -> void:
 	dead = true
-	var instant := head or last_dmg >= 150.0 or type.begins_with("boss") and last_dmg >= 400.0
+	# rockets / sniper rounds / huge hits still blow the bean apart; everything else falls down and stays
+	var instant := last_dmg >= 150.0 and not type.begins_with("boss") or type.begins_with("boss") and last_dmg >= 400.0
 	if laser: laser.visible = false
 	_drop_guns(dir)
 	emit_signal("killed", self, "")
@@ -269,14 +270,22 @@ func die(dir: Vector3, head := false) -> void:
 		_burst(global_position + Vector3(0, 0.9 * scale_f, 0), head)
 		queue_free(); return
 	collision_layer = 0; collision_mask = 1
-	pinto.anim_die()
+	pinto.anim_die_dir(dir if Vector3(dir.x, 0, dir.z).length() > 0.1 else pinto.global_transform.basis * Vector3(0, 0, 1))
 	FX.blood_hit(global_position + Vector3(0, 0.9 * scale_f, 0), dir)
+	if head:
+		# headshot: the head pops in a spray of blood, the body still drops
+		FX.blood_burst(global_position + Vector3(0, 1.2 * scale_f, 0), scale_f * 0.8)
+		Sfx.play3d("splat_cartoon", global_position, 0.0, 0.1)
 	Sfx.play3d("body_fall", global_position, -4.0, 0.1)
-	var tw := create_tween(); tw.tween_property(self, "global_position", global_position + Vector3(dir.x, 0, dir.z).normalized() * 0.6, 0.5).set_ease(Tween.EASE_OUT)
-	await get_tree().create_timer(1.05, false).timeout
+	var flat := Vector3(dir.x, 0, dir.z)
+	var tw := create_tween(); tw.tween_property(self, "global_position", global_position + (flat.normalized() * 0.6 if flat.length() > 0.01 else Vector3.ZERO), 0.5).set_ease(Tween.EASE_OUT)
+	await get_tree().create_timer(0.7, false).timeout
 	if not is_instance_valid(self): return
-	_burst(global_position + Vector3(0, 0.4 * scale_f, 0), false)
-	queue_free()
+	FX.blood_hit(global_position + Vector3(0, 0.15, 0), Vector3.UP)     # blood pool splash where he lands
+	await get_tree().create_timer(3.6, false).timeout
+	if not is_instance_valid(self): return
+	await pinto.fade_out(1.2).finished
+	if is_instance_valid(self): queue_free()
 
 func _burst(center: Vector3, head: bool) -> void:
 	FX.blood_burst(center, scale_f * (1.4 if head else 1.0))
