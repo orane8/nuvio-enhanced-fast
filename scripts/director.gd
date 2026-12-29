@@ -119,6 +119,9 @@ func run() -> void:
 			await wait(0.5); print("SET DONE"); get_tree().quit()
 		"fps": await run_fps()
 		"animtest": await run_animtest()
+		"compare": await run_compare()
+		"aftervideo": await run_aftervideo()
+		"cityview": await run_cityview()
 		"animvideo": await run_animvideo()
 
 func run_shots() -> void:
@@ -553,4 +556,95 @@ func run_animvideo() -> void:
 	manual = false; pilot = true
 	await _wait_kills(lv, 1, 4.0)
 	await wait(1.4)
+	get_tree().quit()
+
+
+# ---------------------------------------------------------------- before/after comparison shots (fixed cameras)
+func _noskin(root: Node) -> void:
+	# emulates the iPhone/Metal failure: skinned meshes drawn in their rest pose while bones (and gun attachments) still animate
+	if OS.get_environment("SIMULATE_NOSKIN") == "": return
+	var st: Array = [root]
+	while st.size() > 0:
+		var n: Node = st.pop_back(); st.append_array(n.get_children())
+		if n is MeshInstance3D and (n as MeshInstance3D).skin != null:
+			(n as MeshInstance3D).skeleton = NodePath("")
+
+func _cam_shot(lv: Node, from: Vector3, to: Vector3, nm: String, fov := 60.0) -> void:
+	if side_cam == null or not is_instance_valid(side_cam):
+		side_cam = Camera3D.new(); lv.add_child(side_cam)
+	side_cam.fov = fov; side_cam.far = 2500.0
+	side_cam.global_position = from; side_cam.look_at(to, Vector3.UP); side_cam.current = true
+	await wait(0.5); await shot(nm)
+
+func run_compare() -> void:
+	manual = true
+	fresh_save(); Game.dev["god"] = true; Game.data["unlocked"] = 3
+	main.go_menu("main"); await wait(1.0); _noskin(main.current); await wait(2.0); await shot("c_menu")
+	main.current.show_screen("wardrobe"); await wait(2.5); await shot("c_wardrobe")
+	var views := [
+		[[Vector3(-14, 1.8, 10), Vector3(6, 1.2, -6)], [Vector3(12, 2.0, -9), Vector3(-10, 1.0, 6)], [Vector3(0, 1.7, 7), Vector3(-2, 1.6, 13)]],
+		[[Vector3(-5, 2.4, 13), Vector3(10, 0.5, -10)], [Vector3(0, 3.5, 12), Vector3(0, -6, -120)], [Vector3(-16, 3.0, 0), Vector3(150, -10, 0)], [Vector3(15, 2.0, 12.5), Vector3(160, -25, 140)]],
+		[[Vector3(-22, 2.2, 12), Vector3(10, 1, -6)], [Vector3(0, 7, 14), Vector3(0, 4, -160)], [Vector3(-23, 4, 13), Vector3(200, 8, -20)]],
+	]
+	for i in [0, 1, 2]:
+		main.start_stage(i); await wait(2.5)
+		var lv := level(); _hold_level(lv); _noskin(lv)
+		side_cam = null
+		lv.player.pitch = -0.08
+		await wait(1.2); await shot("c_s%d_play" % i)
+		lv.hud.visible = false
+		var vs: Array = views[i]
+		for k in vs.size():
+			await _cam_shot(lv, vs[k][0], vs[k][1], "c_s%d_v%d" % [i, k])
+	get_tree().quit()
+
+
+func run_cityview() -> void:
+	manual = true
+	fresh_save(); Game.dev["god"] = true; Game.data["unlocked"] = 3
+	for i in [1, 2]:
+		main.start_stage(i); await wait(2.5)
+		var lv := level(); _hold_level(lv); lv.hud.visible = false
+		side_cam = null
+		await _cam_shot(lv, Vector3(0, 700, 1), Vector3(0, 0, 0), "cv_s%d_top" % i, 70.0)
+		await _cam_shot(lv, Vector3(-220, 160, 220), Vector3(0, -10, 0), "cv_s%d_obl" % i, 60.0)
+		await _cam_shot(lv, Vector3(220, 160, -220), Vector3(0, -10, 0), "cv_s%d_obl2" % i, 60.0)
+	get_tree().quit()
+
+
+func run_aftervideo() -> void:
+	manual = false
+	fresh_save(); Game.add_money(4000); Game.dev["god"] = true; Game.data["unlocked"] = 3
+	main.go_menu("main"); await wait(2.6)
+	var m = main.current
+	m.show_screen("wardrobe"); await wait(0.6)
+	for pr in [["eyes", "shades"], ["hat", "beret"], ["hat_color", "red"], ["vest_style", "plate"]]:
+		m._pick_wardrobe(pr[0], pr[1]); await wait(0.45)
+	m.smith_weapon = "legume12"; m.show_screen("gunsmith"); await wait(0.5)
+	m._buy_weapon("legume12"); m._buy_weapon("harvester"); await wait(1.0)
+	main.start_stage(0); await wait(2.4)
+	var lv := level(); var p: Player = lv.player
+	spawn_front("thug", 3, 7.0)
+	pilot = true; await wait(4.2)
+	Game.press("dive"); await wait(1.5)
+	spawn_front("thug", 2, 6.0)
+	p.equip(p.weapons.find("legume12")); await wait(2.8)
+	pilot = false; Game.bot = {}
+	main.start_stage(1); await wait(1.0)
+	lv = level(); p = lv.player
+	pilot = false; manual = true
+	Game.bot = {"move": Vector2(0, -0.5)}; await wait(1.6)                # walk toward the parapet: Kingston at night
+	Game.bot = {}; manual = false
+	spawn_front("thug", 2, 7.0); spawn_front("gunner", 1, 10.0)
+	pilot = true; await wait(5.5)
+	pilot = false; Game.bot = {}
+	main.start_stage(2); await wait(1.0)
+	lv = level(); p = lv.player
+	p.equip(p.weapons.find("harvester"))
+	manual = true; Game.bot = {"move": Vector2(0, -1)}; await wait(1.4)   # run along the Kingston Harbour pier
+	Game.bot = {}; manual = false
+	spawn_front("gunner", 2, 9.0); spawn_front("thug", 2, 7.0)
+	pilot = true; await wait(6.5)
+	pilot = false; Game.bot = {}
+	await wait(0.6)
 	get_tree().quit()

@@ -153,3 +153,19 @@ HDRI skies (1K):
 
 ## Engine
 - Godot Engine 4.4.1, MIT licence: https://godotengine.org/license. Exported apps must ship Godot's licence and third-party notices, which Godot makes available in the app through `Engine.get_license_text()`.
+
+## Upgrade pass (December 2026): animation fix, new textures, Kingston skyline
+
+### Mesh2Motion animations (CC0 1.0)
+- Source: Mesh2Motion, https://mesh2motion.org/ (assets: https://github.com/Mesh2Motion/mesh2motion-assets)
+- Licence: the 3D models, rigs and animations are dedicated to the public domain under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/); the Mesh2Motion app code is MIT.
+- Use: the human locomotion, aim, fire, reload, jump, hit and death clips (walk, pistol-walk, rifle-walk, rifle-run, sprint, jog, strafe, pistol/rifle idle and aim, pistol/rifle fire and shoot, reload, jump-air, roll, hit-chest, hit-head, hit-knockback, death-a..d) were retargeted in Blender onto Agent Pinto's and the bean enemies' rigs to replace the broken poses. No Mesh2Motion meshes ship in the game, only the retargeted animation curves.
+
+### Material Maker textures (MIT)
+- Tool: Material Maker by Rodolphe Suescun and contributors, https://github.com/RodZill4/material-maker, MIT licence.
+- Use: procedural PBR texture sets in `assets/textures/mm/` (bricks, gravel_roof, old_wood, peeling_paint, peeling_wood, plaster_blue, rust, rust_concrete, rust_streak, stained_concrete), exported with the "Godot 4 ORM" preset (albedo, normal, ORM) and applied to the warehouse, rooftop and docks surfaces. The exported textures are original procedural output made for this project.
+
+### Kingston skyline: OpenStreetMap data (ODbL)
+- Data: © OpenStreetMap contributors, https://www.openstreetmap.org/copyright, available under the Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/. Building footprints, building heights/levels, names and the coastline of downtown Kingston's waterfront (around 17.9640 N, 76.7925 W).
+- Method: the Blosm add-on for Blender (https://prochitecture.gumroad.com/l/blender-osm, GPL) was evaluated, but the shipped skyline was built with a custom headless Blender Python script that does the same kind of job: it extrudes the OSM footprints (using OSM `building:levels`/`height` where tagged, estimated otherwise), adds flat roofs with water tanks and AC units or zinc hip roofs, roads, street lights and the land/harbour plane, and UV-maps the facades into one procedural facade atlas (`assets/city/city_atlas_albedo.png`, `city_atlas_emission.png`, made for this project). Output: `assets/city/kingston_rooftop.glb` and `assets/city/kingston_docks.glb`, drawn with `scripts/city.gdshader`.
+- The skyline style is switchable in `scripts/game_config.gd`: `GameConfig.skyline_mode = "kingston3d"` (default) or `"photo"` (the original Poly Haven HDRI photo-sky backdrops).

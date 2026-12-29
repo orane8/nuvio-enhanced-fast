@@ -55,6 +55,7 @@ func _ready() -> void:
 	hud.banner(stage["name"].to_upper(), stage["objective"])
 
 var spawn_player_at := Vector3.ZERO
+var world_env: Environment
 var spawn_player_yaw := 0.0
 
 # ------------------------------------------------------------------ materials & geometry helpers
@@ -79,6 +80,41 @@ func flat(col: Color, rough := 0.6, metal := 0.0, emit := 0.0) -> StandardMateri
 	if emit > 0.0: m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = emit
 	mats[key] = m
 	return m
+
+# Material Maker (procedural, exported with the "Godot 4 ORM" preset) PBR materials: res://assets/textures/mm/<name>/
+func mm(tex: String, scale := 0.5, tint := Color.WHITE, rough := 1.0, metal := 0.0, nscale := 1.0) -> ORMMaterial3D:
+	var key := "mm_%s_%s_%s" % [tex, scale, tint]
+	if mats.has(key): return mats[key]
+	var base := "res://assets/textures/mm/%s/%s_" % [tex, tex]
+	var m := ORMMaterial3D.new()
+	m.albedo_texture = load(base + "albedo.png"); m.albedo_color = tint
+	m.normal_enabled = true; m.normal_texture = load(base + "normal.png"); m.normal_scale = nscale
+	m.orm_texture = load(base + "orm.png")
+	m.roughness = rough; m.metallic = metal
+	m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3(scale, scale, scale); m.uv1_triplanar_sharpness = 4.0
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mats[key] = m
+	return m
+
+# Kingston skyline from OpenStreetMap (ODbL) footprints, built in Blender (Blosm-style extrusion) -> assets/city/kingston_<stage>.glb
+func _add_city(which: String, night_glow: float) -> void:
+	var ps: PackedScene = load("res://assets/city/kingston_%s.glb" % which)
+	if ps == null: return
+	var c: Node3D = ps.instantiate(); c.name = "KingstonSkyline"; add_child(c)
+	var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/city.gdshader")
+	sm.set_shader_parameter("atlas", load("res://assets/city/city_atlas_albedo.png"))
+	sm.set_shader_parameter("emis", load("res://assets/city/city_atlas_emission.png"))
+	sm.set_shader_parameter("emit_strength", night_glow)
+	sm.set_shader_parameter("brightness", 1.0 if night_glow <= 0.0 else 0.8)
+	var stack: Array = [c]
+	while stack.size() > 0:
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			mi.material_override = sm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 
 func box(pos: Vector3, size: Vector3, mat: Material, collide := true, rot_y := 0.0, cover := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; bm.material = mat; mi.mesh = bm
@@ -156,7 +192,7 @@ func env(hdri: String, sky_energy: float, amb: float, fog_col: Color, fog_densit
 	e.glow_enabled = true; e.glow_intensity = 0.6; e.glow_bloom = 0.08; e.glow_hdr_threshold = 1.2
 	e.fog_enabled = fog_density > 0.0; e.fog_light_color = fog_col; e.fog_density = fog_density; e.fog_sky_affect = 0.3
 	e.adjustment_enabled = true; e.adjustment_contrast = 1.08; e.adjustment_saturation = 1.1
-	we.environment = e; add_child(we)
+	we.environment = e; add_child(we); world_env = e
 
 func sun(rot: Vector3, col: Color, energy: float, shadow := true) -> DirectionalLight3D:
 	var s := DirectionalLight3D.new(); s.rotation_degrees = rot; s.light_color = col; s.light_energy = energy; s.shadow_enabled = shadow
@@ -178,7 +214,7 @@ func _build_warehouse() -> void:
 	var W := 34.0; var D := 26.0; var H := 9.0
 	var floor_m := pbr("cracked_concrete", 0.3, Color(0.62, 0.6, 0.58), 0.55)
 	box(Vector3(0, -0.25, 0), Vector3(W + 2, 0.5, D + 2), floor_m)
-	var low := pbr("rough_concrete", 0.4, Color(0.62, 0.58, 0.52))
+	var low := mm("rust_concrete", 0.3, Color(0.86, 0.78, 0.66))
 	var iron := pbr("rusty_corrugated_iron", 0.33, Color(1, 1, 1), 1.0, 0.3)
 	# walls: concrete base + corrugated iron upper; west wall has a window band (sun shafts)
 	for side in [-1, 1]:
@@ -193,7 +229,7 @@ func _build_warehouse() -> void:
 	for z in range(-12, 13, 3):
 		box(Vector3(-W / 2, 5.5, z), Vector3(0.35, 2.0, 0.18), steel, false)
 	# roof with skylight gaps
-	var roof := pbr("rusty_corrugated_iron", 0.25, Color(0.6, 0.6, 0.6), 1.0, 0.3)
+	var roof := mm("rust", 0.3, Color(0.75, 0.7, 0.66), 1.0, 0.3)
 	for x in [-12.0, -3.0, 6.0, 14.0]:
 		box(Vector3(x, H + 0.15, 0), Vector3(6.5, 0.3, D), roof, false)
 	# yellow columns + beams (like the preview)
@@ -254,12 +290,24 @@ func _explosive_barrel(p: Vector3) -> void:
 
 # ------------------------------------------------------------------ STAGE 2: rooftop at night
 func _build_rooftop() -> void:
-	env("modern_buildings_night", 0.6, 0.22, Color(0.04, 0.05, 0.1), 0.012, 0.7, 0.3)
+	var city3d := GameConfig.use_kingston3d()   # GameConfig.skyline_mode: "kingston3d" (default) or "photo"
+	env("modern_buildings_night", 0.6, 0.22, Color(0.04, 0.05, 0.1), 0.0035 if city3d else 0.012, 0.7, 0.3)
+	if city3d:
+		_add_city("rooftop", 3.2)
+		# night sky over Kingston: the photo HDRI showed a foreign plaza on the horizon, so use a sky gradient with sodium-lit haze
+		var nsky := ProceduralSkyMaterial.new()
+		nsky.sky_top_color = Color(0.03, 0.06, 0.17); nsky.sky_horizon_color = Color(0.5, 0.32, 0.28)
+		nsky.ground_horizon_color = Color(0.2, 0.13, 0.11); nsky.ground_bottom_color = Color(0.01, 0.01, 0.015)
+		nsky.sky_curve = 0.12; nsky.sky_energy_multiplier = 1.0; nsky.sun_angle_max = 2.0
+		world_env.sky.sky_material = nsky
+		world_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; world_env.ambient_light_color = Color(0.36, 0.38, 0.52); world_env.ambient_light_energy = 1.0
+		world_env.fog_light_color = Color(0.16, 0.11, 0.1); world_env.fog_sky_affect = 0.15
 	sun(Vector3(-40, 30, 0), Color(0.5, 0.6, 1.0), 0.35)
 	var W := 36.0; var D := 28.0
-	box(Vector3(0, -0.25, 0), Vector3(W, 0.5, D), pbr("concrete_floor_worn_001", 0.3, Color(0.8, 0.8, 0.82), 0.8))
-	box(Vector3(0, -6, 0), Vector3(W - 0.2, 11.5, D - 0.2), pbr("brick_wall_02", 0.35), false)
-	var brick := pbr("brick_wall_02", 0.5)
+	box(Vector3(0, -0.25, 0), Vector3(W, 0.5, D), mm("gravel_roof", 0.22, Color(0.78, 0.78, 0.8), 1.0))
+	if not city3d:   # photo mode: the original brick building body under the roof
+		box(Vector3(0, -6, 0), Vector3(W - 0.2, 11.5, D - 0.2), mm("bricks", 0.35, Color(0.9, 0.86, 0.84)), false)
+	var brick := mm("bricks", 0.45, Color(0.9, 0.86, 0.84))
 	var cap := pbr("concrete_pavement", 0.6)
 	for side in [-1, 1]:
 		box(Vector3(0, 0.55, side * D / 2), Vector3(W, 1.1, 0.4), brick)
@@ -267,7 +315,7 @@ func _build_rooftop() -> void:
 		box(Vector3(0, 1.15, side * D / 2), Vector3(W + 0.2, 0.12, 0.55), cap, false)
 		box(Vector3(side * W / 2, 1.15, 0), Vector3(0.55, 0.12, D + 0.2), cap, false)
 	# stairwell hut
-	box(Vector3(-12, 1.6, 9), Vector3(5, 3.2, 4), brick, true, 0.0, true)
+	box(Vector3(-12, 1.6, 9), Vector3(5, 3.2, 4), mm("peeling_paint", 0.45, Color(0.92, 0.95, 1.0)), true, 0.0, true)
 	box(Vector3(-12, 3.3, 9), Vector3(5.4, 0.2, 4.4), cap, false)
 	box(Vector3(-12, 1.1, 6.98), Vector3(1.2, 2.2, 0.05), flat(Color(0.18, 0.2, 0.22), 0.5, 0.7), false)
 	light_omni(Vector3(-12, 2.6, 6.5), Color(1.0, 0.8, 0.5), 2.5, 7.0, true)
@@ -306,18 +354,27 @@ func _build_rooftop() -> void:
 		d.setup("jammer", v, a.size * 1.6)
 		d.destroyed.connect(_on_jammer_destroyed)
 		jammers.append(d)
-	spawn_player_at = Vector3(-12, 0.1, 4.5); spawn_player_yaw = -PI * 0.6
+	spawn_player_at = Vector3(-2, 0.1, 5.5); spawn_player_yaw = -0.25
 	spawn_points = [Vector3(14, 0, -12), Vector3(14, 0, 12), Vector3(-12, 0, 6.2), Vector3(0, 0, -12), Vector3(15, 0, 0)]
 
 # ------------------------------------------------------------------ STAGE 3: docks
 func _build_docks() -> void:
-	env("docklands_02", 1.0, 0.7, Color(0.6, 0.66, 0.72), 0.008, 0.95, 1.0)
+	var city3d := GameConfig.use_kingston3d()   # GameConfig.skyline_mode: "kingston3d" (default) or "photo"
+	env("docklands_02", 1.0, 0.7, Color(0.6, 0.66, 0.72), 0.0022 if city3d else 0.008, 0.95, 1.0)
+	if city3d:
+		_add_city("docks", 0.0)
+		# Kingston Harbour daytime sky (the photo HDRI put a European dock skyline behind the real Kingston buildings)
+		var dsky := ProceduralSkyMaterial.new()
+		dsky.sky_top_color = Color(0.22, 0.42, 0.75); dsky.sky_horizon_color = Color(0.68, 0.76, 0.84)
+		dsky.ground_horizon_color = Color(0.55, 0.6, 0.62); dsky.ground_bottom_color = Color(0.2, 0.24, 0.26)
+		dsky.sky_curve = 0.18; dsky.sky_energy_multiplier = 1.0
+		world_env.sky.sky_material = dsky; world_env.ambient_light_energy = 0.9
 	sun(Vector3(-28, -140, 0), Color(1.0, 0.86, 0.7), 1.8)
 	var W := 48.0; var D := 30.0
-	box(Vector3(0, -0.5, -3), Vector3(W, 1.0, D - 6), pbr("concrete_pavement", 0.35, Color(0.9, 0.9, 0.9), 0.85))
-	box(Vector3(0, -0.15, D / 2 - 3), Vector3(W, 0.3, 6), pbr("brown_planks_05", 0.6, Color(0.9, 0.85, 0.8)))
+	box(Vector3(0, -0.5, -3), Vector3(W, 1.0, D - 6), mm("stained_concrete", 0.2, Color(0.82, 0.8, 0.76), 0.9))
+	box(Vector3(0, -0.15, D / 2 - 3), Vector3(W, 0.3, 6), mm("old_wood", 0.4, Color(1.0, 0.95, 0.9)))
 	for x in range(-22, 23, 4):
-		cyl(Vector3(x, -1.5, D / 2 + 0.1), 0.2, 3.0, pbr("brown_planks_05", 1.0, Color(0.6, 0.55, 0.5)), false)
+		cyl(Vector3(x, -1.5, D / 2 + 0.1), 0.2, 3.0, mm("old_wood", 1.0, Color(0.6, 0.55, 0.5)), false)
 	# water
 	var water := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(220, 160); pm.subdivide_width = 1; pm.subdivide_depth = 1
 	var wm := ShaderMaterial.new(); wm.shader = load("res://scripts/water.gdshader"); pm.material = wm; water.mesh = pm; water.position = Vector3(0, -1.2, 70); add_child(water)
