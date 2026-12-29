@@ -412,7 +412,7 @@ func run_video() -> void:
 	p.equip(p.weapons.find("podrocket")); seg("switch: Podrocket"); await wait(2.8)
 	pilot = false; Game.bot = {}
 	lv.hud.open_dev(); seg("dev panel"); await wait(1.2)
-	Game.dev["unlimited_ammo"] = true; lv.hud.open_dev(); seg("dev: unlimited ammo ON"); await wait(1.4)
+	Game.dev["unlimited_ammo"] = true; lv.hud.close_popup(); lv.hud.open_dev(); seg("dev: unlimited ammo ON"); await wait(1.4)
 	lv.hud.close_popup()
 	p.equip(1); pilot = true; seg("Sprout SMG, unlimited ammo"); await wait(2.0)
 	lv.wave_i = lv.waves.size() - 2; lv.spawn_queue.clear(); UI.kill_all(lv)
