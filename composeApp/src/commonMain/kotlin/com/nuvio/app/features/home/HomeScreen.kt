@@ -198,7 +198,8 @@ fun HomeScreen(
         state.addons.enabledAddons().toHomeAddonSignals()
     }
     val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
-    HomeHeroMetaLoadEffect(homeUiState.heroItems)
+    val tvHome = com.nuvio.app.core.ui.LocalOnyxTv.current
+    HomeHeroMetaLoadEffect(if (tvHome) homeUiState.heroItems.take(3) else homeUiState.heroItems)
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
@@ -732,7 +733,7 @@ fun HomeScreen(
 
     val hasContinueWatchingRows = netflixContinueWatchingItems.isNotEmpty() || netflixUpcomingItems.isNotEmpty()
     val homePrewarmTargets = remember(netflixContinueWatchingItems, netflixUpcomingItems) {
-        netflixContinueWatchingItems.ifEmpty { netflixUpcomingItems.take(1) }.take(HomePrewarmCount).map { item ->
+        netflixContinueWatchingItems.ifEmpty { netflixUpcomingItems.take(1) }.take(if (tvHome) 1 else HomePrewarmCount).map { item ->
             DetailsPrewarmTarget(
                 type = item.parentMetaType,
                 videoId = item.videoId,
@@ -1151,7 +1152,7 @@ fun HomeScreen(
     val heroArtworkReady = !showHeroSlot || homeUiState.heroItems.isEmpty() ||
         heroArtworkSettled || heroArtworkWaitElapsed
     // Fast build: on iOS, reveal Home as soon as it composes instead of waiting for rows/hero artwork.
-    val initialContentReady = isIos || (hasRenderableHomeRows && heroArtworkReady) ||
+    val initialContentReady = tvHome || isIos || (hasRenderableHomeRows && heroArtworkReady) ||
         (showNoSources && !isInitialHomeContentLoading)
     var initialContentReported by remember { mutableStateOf(false) }
 
@@ -1159,6 +1160,28 @@ fun HomeScreen(
         if (initialContentReported || !initialContentReady) return@LaunchedEffect
         initialContentReported = true
         onInitialContentRendered?.invoke()
+    }
+
+    if (tvHome) {
+        val tvSections = remember(enabledHomeItems, sectionsMap, homeUiState.sections) {
+            enabledHomeItems.mapNotNull { sectionsMap[it.key] }
+                .ifEmpty { homeUiState.sections }
+        }
+        OnyxTvHome(
+            heroItems = homeUiState.heroItems,
+            sections = tvSections,
+            continueItems = if (continueWatchingPreferences.isVisible) continueWatchingItems else emptyList(),
+            upcoming = if (continueWatchingPreferences.isVisible) upcomingItems else emptyList(),
+            loading = isInitialHomeContentLoading,
+            listState = homeListState,
+            onPosterClick = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
+            onContinueClick = onContinueWatchingClick,
+            onContinueLongClick = onContinueWatchingLongPress,
+            onCatalogClick = onCatalogClick,
+            modifier = modifier,
+        )
+        return
     }
 
     var netflixPinnedTopBarHeight by remember { mutableStateOf(0.dp) }

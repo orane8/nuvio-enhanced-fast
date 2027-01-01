@@ -23,7 +23,7 @@ val LocalOnyxTv = staticCompositionLocalOf { false }
 internal fun Modifier.onyxTvFocusRing(radius: Dp = 10.dp): Modifier {
     if (!LocalOnyxTv.current) return this
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.035f else 1f)
+    val scale = if (focused) 1.025f else 1f
     return this
         .onFocusChanged { focused = it.hasFocus }
         .scale(scale)

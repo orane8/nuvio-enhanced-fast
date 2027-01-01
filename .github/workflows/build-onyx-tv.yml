@@ -80,7 +80,9 @@ jobs:
       - name: Verify manifest and APK identity
         run: |
           set -euo pipefail
-          apk="$(find androidApp/build/outputs/apk/full/debug -name '*.apk' -print -quit)"
+          apk="$(find androidApp/build/outputs/apk/full/debug -name '*armeabi-v7a*.apk' -print -quit)"
+          emu="$(find androidApp/build/outputs/apk/full/debug -name '*x86_64*.apk' -print -quit)"
+          test -n "$emu"
           test -n "$apk"
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
           "$aapt" dump badging "$apk" | tee /tmp/onyx-tv-badging.txt
@@ -90,13 +92,29 @@ jobs:
           grep -q "launchable-activity: name='com.nuvio.app.MainActivity'" /tmp/onyx-tv-badging.txt
           ! grep -q "launchable-activity: name='com.nuvio.app.launcher.AppIcon" /tmp/onyx-tv-badging.txt
           mkdir -p delivery
-          cp "$apk" delivery/Onyx-TV-1.0.1.apk
+          python3 - "$apk" "$emu" <<'PY'
+          import sys, zipfile, os
+          for path, abi in zip(sys.argv[1:], ('armeabi-v7a', 'x86_64')):
+              with zipfile.ZipFile(path) as z:
+                  abis = {n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}
+                  assert abis == {abi}, (path, abis)
+              print(abi, os.path.getsize(path))
+          assert os.path.getsize(sys.argv[1]) < 145_000_000
+          PY
+          cp "$apk" delivery/Onyx-TV-1.0.2.apk
+          mkdir -p emulator-apk
+          cp "$emu" emulator-apk/Onyx-TV-1.0.2-emulator.apk
+          (cd emulator-apk && sha256sum Onyx-TV-1.0.2-emulator.apk > Onyx-TV-1.0.2-emulator.sha256)
           cp /tmp/onyx-tv-badging.txt delivery/onyx-tv-badging.txt
-          (cd delivery && sha256sum Onyx-TV-1.0.1.apk > Onyx-TV-1.0.1.sha256)
+          (cd delivery && sha256sum Onyx-TV-1.0.2.apk > Onyx-TV-1.0.2.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-1.0.1
+          name: Onyx-TV-1.0.2
           path: delivery/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Onyx-TV-1.0.2-emulator
+          path: emulator-apk/
   smoke:
     needs: android-tv
     runs-on: ubuntu-latest
@@ -104,10 +122,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Onyx-TV-1.0.1
+          name: Onyx-TV-1.0.2-emulator
           path: delivery
       - name: Verify APK checksum
-        run: (cd delivery && sha256sum -c Onyx-TV-1.0.1.sha256)
+        run: (cd delivery && sha256sum -c Onyx-TV-1.0.2-emulator.sha256)
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -142,7 +160,7 @@ jobs:
           done
           test "$(timeout 15 adb shell getprop sys.boot_completed | tr -d '\r')" = 1
           adb shell input keyevent 82
-          adb install -t delivery/Onyx-TV-1.0.1.apk
+          adb install -t delivery/Onyx-TV-1.0.2-emulator.apk
           adb logcat -c
           adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n com.onyx.tv/com.nuvio.app.MainActivity
           sleep 30
@@ -155,6 +173,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-1.0.1-smoke
+          name: Onyx-TV-1.0.2-smoke
           path: smoke/
           if-no-files-found: ignore

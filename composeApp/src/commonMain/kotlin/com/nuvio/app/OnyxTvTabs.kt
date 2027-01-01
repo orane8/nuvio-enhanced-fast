@@ -54,32 +54,33 @@ internal fun OnyxTvTabs(
     }
     Row(
         Modifier.fillMaxSize().background(Color(0xff09090d))
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
             .alpha(if (ready) 1f else 0f),
     ) {
         Column(
-            Modifier.width(136.dp).fillMaxHeight().padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.width(82.dp).fillMaxHeight().padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("ONYX", color = Color.White, fontWeight = FontWeight.ExtraBold,
-                style = MaterialTheme.typography.headlineSmall)
+                style = MaterialTheme.typography.titleMedium)
             Text("TV", color = Color(0xffeb3654), style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(14.dp))
             tabs.forEachIndexed { index, entry ->
                 val selected = entry.tab == selectedTab
-                Row(
-                    Modifier.fillMaxWidth().height(48.dp)
+                Column(
+                    Modifier.fillMaxWidth().height(58.dp)
                         .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
                         .onyxTvFocusRing()
                         .background(if (selected) Color(0xff30202a) else Color.Transparent, RoundedCornerShape(10.dp))
                         .clickable(enabled = ready) { onTabSelected(entry.tab) }
                         .padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(entry.icon, contentDescription = null, tint = if (selected) Color.White else Color(0xffaaa8ad))
                     Text(entry.label, color = if (selected) Color.White else Color(0xffaaa8ad),
-                        style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
         }

@@ -72,8 +72,8 @@ android {
         applicationId = if (onyxTvBuild) "com.onyx.tv" else "com.nuvio.media"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = if (onyxTvBuild) releaseAppVersionCode + 1 else releaseAppVersionCode
-        versionName = if (onyxTvBuild) "1.0.1" else releaseAppVersionName
+        versionCode = if (onyxTvBuild) releaseAppVersionCode + 2 else releaseAppVersionCode
+        versionName = if (onyxTvBuild) "1.0.2" else releaseAppVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -136,14 +136,19 @@ android {
 
     splits {
         abi {
-            isEnable = buildsReleaseApks
+            isEnable = buildsReleaseApks || onyxTvBuild
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            if (onyxTvBuild) include("armeabi-v7a", "x86_64") else include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = false
         }
     }
 
     buildTypes {
+        if (onyxTvBuild) getByName("debug") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "../composeApp/proguard-rules.pro")
+        }
         getByName("release") {
             val minifyRelease = providers.gradleProperty("releaseMinifyEnabled")
                 .map(String::toBooleanStrict)
