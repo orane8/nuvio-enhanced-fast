@@ -42,9 +42,23 @@ object StartupPreloader {
         }
     }
 
-    private fun start(): Deferred<Unit> = scope.async {
+    // TV already has a focusable window; don't make authentication or catalog rendering
+    // wait indefinitely for optional cache warmup. Load profile identity before the gate.
+    suspend fun awaitReadyForTv() {
+        if (job == null) {
+            withContext(Dispatchers.IO) {
+                step("profiles") { ProfileRepository.loadCachedProfiles() }
+            }
+        }
+        val active = job ?: start(preloadProfiles = false)
+        if (withTimeoutOrNull(2_000L) { active.await() } == null) {
+            InAppLogger.info(LogTag, "TV continuing with cache warmup in background")
+        }
+    }
+
+    private fun start(preloadProfiles: Boolean = true): Deferred<Unit> = scope.async {
         val started = TimeSource.Monotonic.markNow()
-        step("profiles") { ProfileRepository.loadCachedProfiles() }
+        if (preloadProfiles) step("profiles") { ProfileRepository.loadCachedProfiles() }
         withContext(Dispatchers.IO) {
             step("library") { LibraryRepository.ensureLoaded() }
             step("watched") { WatchedRepository.ensureLoaded() }

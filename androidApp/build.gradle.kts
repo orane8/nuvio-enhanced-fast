@@ -72,8 +72,8 @@ android {
         applicationId = if (onyxTvBuild) "com.onyx.tv" else "com.nuvio.media"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = if (onyxTvBuild) releaseAppVersionCode + 2 else releaseAppVersionCode
-        versionName = if (onyxTvBuild) "1.0.2" else releaseAppVersionName
+        versionCode = if (onyxTvBuild) releaseAppVersionCode + 3 else releaseAppVersionCode
+        versionName = if (onyxTvBuild) "1.0.3" else releaseAppVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

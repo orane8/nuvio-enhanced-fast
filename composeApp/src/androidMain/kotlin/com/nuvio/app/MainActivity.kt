@@ -126,17 +126,90 @@ open class MainActivity : AppCompatActivity() {
         val splashScreen = installSplashScreen()
         applyEdgeToEdge()
         ThemeSettingsStorage.initialize(applicationContext)
+
+        if (packageName == "com.onyx.tv") {
+            super.onCreate(savedInstanceState)
+            // The system must have a real, focusable window before any disk or catalog work.
+            // Never hold the system splash on a low-powered television.
+            window.setBackgroundDrawableResource(R.color.nuvio_background)
+            ProfileBiometricAuth.initialize(this)
+            splashScreen.setOnExitAnimationListener { it.remove() }
+            val loading = android.widget.TextView(this).apply {
+                text = "Opening Onyx TV…"
+                textSize = 22f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(0xFF080B10.toInt())
+                isFocusable = true
+                isFocusableInTouchMode = true
+            }
+            setContentView(loading)
+            loading.requestFocus()
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            // Yield to the first traversal; keep the UI responsive while storage initializes.
+            startupScope.launch {
+                kotlinx.coroutines.delay(180)
+                try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        initializeEarlyStorage()
+                        initializePlatformStorage()
+                    }
+                    android.util.Log.i("OnyxTvStartup", "Storage ready in ${android.os.SystemClock.elapsedRealtime() - startedAt}ms")
+                    if (isFinishing || isDestroyed) return@launch
+                    EpisodeReleaseNotificationPlatform.bindActivity(this@MainActivity)
+                    StartupPreloader.awaitReadyForTv()
+                    if (!isFinishing && !isDestroyed) showContent()
+                    android.util.Log.i("OnyxTvStartup", "App content installed in ${android.os.SystemClock.elapsedRealtime() - startedAt}ms")
+                    // Diagnostics never delay the first TV window or access to the app.
+                    kotlinx.coroutines.delay(500)
+                    if (!isFinishing && !isDestroyed) {
+                        SentryInitializer.start(application)
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    android.util.Log.e("OnyxTvStartup", "Startup initialization failed", error)
+                    if (!isFinishing && !isDestroyed && !contentReady) {
+                        loading.text = "Onyx TV could not finish starting. Press Back and reopen."
+                    }
+                }
+            }
+            return
+        }
+
+        initializeEarlyStorage()
+        SentryInitializer.start(application)
+        super.onCreate(savedInstanceState)
+        ProfileBiometricAuth.initialize(this)
+        window.setBackgroundDrawableResource(R.color.nuvio_background)
+        initializePlatformStorage()
+        EpisodeReleaseNotificationPlatform.bindActivity(this)
+        splashScreen.setKeepOnScreenCondition { !contentReady }
+        splashScreen.setOnExitAnimationListener {
+            it.remove()
+            applyEdgeToEdge()
+        }
+        if (StartupPreloader.isComplete) {
+            showContent()
+        } else {
+            startupScope.launch {
+                StartupPreloader.awaitReady()
+                if (!isFinishing && !isDestroyed) showContent()
+            }
+        }
+    }
+
+    private fun initializeEarlyStorage() {
         com.nuvio.app.core.ui.background.AppBackgroundStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
         SentrySettingsStorage.initialize(applicationContext)
         com.nuvio.app.features.plugins.PluginScrapingStorage.initialize(applicationContext)
         com.nuvio.app.features.cloud.WebDavStorage.initialize(applicationContext)
-        SentryInitializer.start(application)
-        super.onCreate(savedInstanceState)
-        ProfileBiometricAuth.initialize(this)
+    }
+
+    private fun initializePlatformStorage() {
         AutoSyncPreferencesAndroid.initialize(applicationContext) // AutoSync hook
         AudioSyncFallback.initialize(applicationContext)
-        window.setBackgroundDrawableResource(R.color.nuvio_background)
         SyncClientIdentityStorage.initialize(applicationContext)
         AddonHttpClientProvider.initialize(applicationContext)
         AddonStorage.initialize(applicationContext)
@@ -216,21 +289,6 @@ open class MainActivity : AppCompatActivity() {
         AndroidAppUpdaterPlatform.initialize(applicationContext)
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
-        EpisodeReleaseNotificationPlatform.bindActivity(this)
-        splashScreen.setKeepOnScreenCondition { !contentReady }
-        splashScreen.setOnExitAnimationListener {
-            it.remove()
-            applyEdgeToEdge()
-        }
-
-        if (StartupPreloader.isComplete) {
-            showContent()
-        } else {
-            startupScope.launch {
-                StartupPreloader.awaitReady()
-                if (!isFinishing && !isDestroyed) showContent()
-            }
-        }
     }
 
     private fun showContent() {

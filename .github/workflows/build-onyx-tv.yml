@@ -101,19 +101,19 @@ jobs:
               print(abi, os.path.getsize(path))
           assert os.path.getsize(sys.argv[1]) < 145_000_000
           PY
-          cp "$apk" delivery/Onyx-TV-1.0.2.apk
+          cp "$apk" delivery/Onyx-TV-1.0.3.apk
           mkdir -p emulator-apk
-          cp "$emu" emulator-apk/Onyx-TV-1.0.2-emulator.apk
-          (cd emulator-apk && sha256sum Onyx-TV-1.0.2-emulator.apk > Onyx-TV-1.0.2-emulator.sha256)
+          cp "$emu" emulator-apk/Onyx-TV-1.0.3-emulator.apk
+          (cd emulator-apk && sha256sum Onyx-TV-1.0.3-emulator.apk > Onyx-TV-1.0.3-emulator.sha256)
           cp /tmp/onyx-tv-badging.txt delivery/onyx-tv-badging.txt
-          (cd delivery && sha256sum Onyx-TV-1.0.2.apk > Onyx-TV-1.0.2.sha256)
+          (cd delivery && sha256sum Onyx-TV-1.0.3.apk > Onyx-TV-1.0.3.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-1.0.2
+          name: Onyx-TV-1.0.3
           path: delivery/
       - uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-1.0.2-emulator
+          name: Onyx-TV-1.0.3-emulator
           path: emulator-apk/
   smoke:
     needs: android-tv
@@ -122,10 +122,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Onyx-TV-1.0.2-emulator
+          name: Onyx-TV-1.0.3-emulator
           path: delivery
       - name: Verify APK checksum
-        run: (cd delivery && sha256sum -c Onyx-TV-1.0.2-emulator.sha256)
+        run: (cd delivery && sha256sum -c Onyx-TV-1.0.3-emulator.sha256)
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -160,19 +160,27 @@ jobs:
           done
           test "$(timeout 15 adb shell getprop sys.boot_completed | tr -d '\r')" = 1
           adb shell input keyevent 82
-          adb install -t delivery/Onyx-TV-1.0.2-emulator.apk
+          adb install -t delivery/Onyx-TV-1.0.3-emulator.apk
           adb logcat -c
-          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n com.onyx.tv/com.nuvio.app.MainActivity
-          sleep 30
+          timeout 20 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n com.onyx.tv/com.nuvio.app.MainActivity | tee smoke/launch.txt
+          grep -q "Status: ok" smoke/launch.txt
+          adb shell input keyevent 20
+          sleep 5
+          adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' | tee smoke/focus.txt
+          grep -q 'com.onyx.tv' smoke/focus.txt
+          sleep 25
           adb shell pidof com.onyx.tv
           adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep 'com.onyx.tv'
           adb exec-out screencap -p > smoke/onyx-tv-startup.png
           adb logcat -d -b crash > smoke/crash.txt
           ! grep -q 'Process: com.onyx.tv' smoke/crash.txt
+          adb shell dumpsys activity exit-info com.onyx.tv > smoke/exit-info.txt
+          ! grep -q 'reason=6 (ANR)' smoke/exit-info.txt
+          adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' | grep 'com.onyx.tv'
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-1.0.2-smoke
+          name: Onyx-TV-1.0.3-smoke
           path: smoke/
           if-no-files-found: ignore

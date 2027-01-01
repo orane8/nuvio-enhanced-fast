@@ -169,8 +169,9 @@ internal fun AppGate(
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
     // Fast build: iOS skips the animated cold-start splash and its hold entirely.
-    var introHoldElapsed by rememberSaveable { mutableStateOf(isIos) }
-    val playLaunchIntro = remember { !isIos && !introHoldElapsed }
+    val isTv = com.nuvio.app.core.ui.LocalOnyxTv.current
+    var introHoldElapsed by rememberSaveable { mutableStateOf(isIos || isTv) }
+    val playLaunchIntro = remember { !isIos && !isTv && !introHoldElapsed }
     LaunchedEffect(Unit) {
         if (introHoldElapsed) return@LaunchedEffect
         kotlinx.coroutines.delay(if (playLaunchIntro) AppLaunchIntroMaxDurationMs else AppIntroMinDurationMs)

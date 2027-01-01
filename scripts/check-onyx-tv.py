@@ -29,4 +29,13 @@ assert all(f"AppScreenTab.{t}" in tabs for t in ["Home","Search","Library","Live
 assert "AppTabHost(" in tabs
 assert "LocalOnyxTv.current" in (source / "MainTabsDestination.kt").read_text()
 assert "DetailsStreamPrewarmer" in (source / "features/details/DetailsStreamPrewarmer.kt").read_text()
-print("10 source guardrails passed; no runtime or playback claim.")
+startup = (r / "composeApp/src/androidMain/kotlin/com/nuvio/app/MainActivity.kt").read_text()
+tv = startup.split('if (packageName == "com.onyx.tv") {', 1)[1].split("initializeEarlyStorage()\n        SentryInitializer", 1)[0]
+assert tv.index("setContentView(loading)") < tv.index("initializePlatformStorage()")
+assert "loading.requestFocus()" in tv and "Dispatchers.IO" in tv
+assert "setKeepOnScreenCondition" not in tv
+assert "awaitReadyForTv()" in tv
+preload = (source / "core/startup/StartupPreloader.kt").read_text()
+assert "withTimeoutOrNull(2_000L)" in preload
+assert "isIos || isTv" in (source / "AppGate.kt").read_text()
+print("TV branding, navigation and startup guardrails passed; runtime testing is separate.")
