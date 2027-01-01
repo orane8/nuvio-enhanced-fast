@@ -30,6 +30,45 @@ jobs:
           sdkmanager "platforms;android-37.1" "cmake;3.22.1"
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
+      - name: Restore existing Onyx runtime configuration
+        env:
+          LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          raw = os.environ.get("LOCAL_PROPERTIES_BASE64", "")
+          if not raw:
+              raise SystemExit("Existing Onyx runtime configuration secret is missing")
+          props = {}
+          allowed = {"NUVIO_SUPABASE_URL", "NUVIO_SUPABASE_ANON_KEY", "NUVIO_SUPABASE_FALLBACK_URL", "TMDB_API_KEY"}
+          for line in base64.b64decode(raw).decode("utf-8").splitlines():
+              if "=" in line and not line.lstrip().startswith(("#", "!")):
+                  key, value = line.split("=", 1)
+                  if key.strip() in allowed:
+                      props[key.strip()] = value.strip()
+          for key in ("NUVIO_SUPABASE_URL", "NUVIO_SUPABASE_ANON_KEY"):
+              if not props.get(key):
+                  raise SystemExit("Missing runtime property: " + key)
+          for key in ("NUVIO_SUPABASE_URL", "NUVIO_SUPABASE_FALLBACK_URL"):
+              if props.get(key):
+                  url = urlsplit(props[key])
+                  if url.scheme != "https" or not url.hostname or url.username or url.password:
+                      raise SystemExit("Invalid HTTPS client backend URL")
+          key = props["NUVIO_SUPABASE_ANON_KEY"]
+          if not key.startswith("sb_publishable_"):
+              try:
+                  payload = key.split(".")[1]
+                  role = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))).get("role")
+              except Exception:
+                  raise SystemExit("Expected a public Supabase client key; refusing unrecognized key")
+              if role != "anon":
+                  raise SystemExit("Refusing to embed a privileged backend key")
+          Path("local.properties").write_text("".join(f"{k}={v}\n" for k, v in props.items()))
+          print("Verified public client authentication configuration is present.")
+          PY
       - name: Compile shared Android Kotlin sources
         run: |
           free -h
@@ -47,12 +86,11 @@ jobs:
           "$aapt" dump badging "$apk" | tee /tmp/onyx-tv-badging.txt
           grep -q "package: name='com.onyx.tv'" /tmp/onyx-tv-badging.txt
           grep -q "leanback-launchable-activity" /tmp/onyx-tv-badging.txt
-          cp "$apk" Onyx-TV-1.0-candidate.apk
-          sha256sum Onyx-TV-1.0-candidate.apk > Onyx-TV-1.0-candidate.sha256
+          mkdir -p delivery
+          cp "$apk" delivery/Onyx-TV-1.0-auth-fix.apk
+          cp /tmp/onyx-tv-badging.txt delivery/onyx-tv-badging.txt
+          (cd delivery && sha256sum Onyx-TV-1.0-auth-fix.apk > Onyx-TV-1.0-auth-fix.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-candidate
-          path: |
-            Onyx-TV-1.0-candidate.apk
-            Onyx-TV-1.0-candidate.sha256
-            /tmp/onyx-tv-badging.txt
+          name: Onyx-TV-auth-fix
+          path: delivery/
