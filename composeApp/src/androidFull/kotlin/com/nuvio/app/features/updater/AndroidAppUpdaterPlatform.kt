@@ -44,6 +44,8 @@ object AndroidAppUpdaterPlatform {
         appContext = context.applicationContext
     }
 
+    fun isOnyxTv(): Boolean = appContext?.packageName == "com.onyx.tv"
+
     fun getSupportedAbis(): List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
 
     fun isDebugBuild(): Boolean {

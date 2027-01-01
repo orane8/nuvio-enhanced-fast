@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.onyxTvFocusRing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -703,6 +704,7 @@ internal fun PlayerHeaderIconButton(
                 refractionHeight = 6.dp,
                 refractionAmount = 8.dp,
             )
+            .onyxTvFocusRing(radius = 20.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -776,6 +778,7 @@ private fun SideControlButton(
                     )
                 },
             )
+            .onyxTvFocusRing(radius = 20.dp)
             .clickable(onClick = onClick)
             .padding(if (plain) 6.dp else metrics.sideButtonPadding)
             .semantics { this.contentDescription = contentDescription },
@@ -850,6 +853,7 @@ internal fun PlayPauseControlButton(
                     )
                 },
             )
+            .onyxTvFocusRing(radius = 20.dp)
             .clickable(onClick = onClick)
             .padding(if (plain) 6.dp else metrics.playButtonPadding),
         contentAlignment = Alignment.Center,
@@ -1483,6 +1487,7 @@ private fun PlayerActionPillButton(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(22.dp))
+            .onyxTvFocusRing(radius = 20.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -46,6 +46,7 @@ val releaseAppVersionName = providers.gradleProperty("nuvio.app.versionName").or
 val releaseAppVersionCode = readXcconfigValue(appVersionConfigFile, "CURRENT_PROJECT_VERSION")
     ?.toIntOrNull()
     ?: error("CURRENT_PROJECT_VERSION is missing or invalid in ${appVersionConfigFile.path}")
+val onyxTvBuild = providers.gradleProperty("onyx.tv").map(String::toBooleanStrict).getOrElse(false)
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
 val buildsReleaseApks = requestedTaskNames.any {
     it.startsWith("assemble", ignoreCase = true) && it.endsWith("Release", ignoreCase = true)
@@ -68,7 +69,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nuvio.media"
+        applicationId = if (onyxTvBuild) "com.onyx.tv" else "com.nuvio.media"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode
@@ -87,7 +88,8 @@ android {
     }
 
     sourceSets.getByName("full") {
-        manifest.srcFile("src/full/AndroidManifest.xml")
+        manifest.srcFile(if (onyxTvBuild) "src/tv/AndroidManifest.xml" else "src/full/AndroidManifest.xml")
+        if (onyxTvBuild) res.srcDir("src/tv/res")
         jniLibs.directories.add("../composeApp/src/full/jniLibs")
     }
 
@@ -231,7 +233,7 @@ val rust = tasks.register<CargoNdkBuild>("buildRust") {
 
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.nuviodebug.com")
+        variant.applicationId.set(if (onyxTvBuild) "com.onyx.tv" else "com.nuviodebug.com")
     }
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(rust, CargoNdkBuild::jniLibs)

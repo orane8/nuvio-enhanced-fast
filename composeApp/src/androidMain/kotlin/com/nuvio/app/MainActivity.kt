@@ -1,6 +1,9 @@
 package com.nuvio.app
 
 import android.content.Intent
+import android.app.UiModeManager
+import androidx.compose.runtime.CompositionLocalProvider
+import com.nuvio.app.core.ui.LocalOnyxTv
 import android.content.res.Configuration
 import com.nuvio.app.features.audiosync.AudioSyncFallback
 import com.nuvio.app.features.autosync.AutoSyncPreferencesAndroid
@@ -236,7 +239,12 @@ open class MainActivity : AppCompatActivity() {
             val sheetBackdropSource = rememberNuvioBackdrop()
             val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
             NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
-                App()
+                val isTv = remember {
+                    packageName == "com.onyx.tv" ||
+                        (getSystemService(UI_MODE_SERVICE) as? UiModeManager)?.currentModeType ==
+                        Configuration.UI_MODE_TYPE_TELEVISION
+                }
+                CompositionLocalProvider(LocalOnyxTv provides isTv) { App() }
             }
         }
         contentReady = true

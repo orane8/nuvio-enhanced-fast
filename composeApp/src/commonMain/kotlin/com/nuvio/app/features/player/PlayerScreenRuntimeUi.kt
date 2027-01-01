@@ -249,13 +249,17 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
     }
 
+    val tvMode = com.nuvio.app.core.ui.LocalOnyxTv.current
+    val tvControlsVisibleState = rememberUpdatedState(controlsVisible)
+    val tvInteractionState = rememberUpdatedState<() -> Unit>({ controlsActivityTick += 1 })
+    val tvRevealState = rememberUpdatedState<() -> Unit>({ controlsVisible = true; controlsActivityTick += 1 })
     val keyboardFocusRequester = remember { FocusRequester() }
     val keyboardShortcutsEnabled = remember {
         derivedStateOf { !isAnyOverlayVisible && !playerControlsLocked && !isMiniPresentation }
     }
     val onKeyboardShortcut = rememberUpdatedState(::handleKeyboardShortcut)
-    LaunchedEffect(keyboardShortcutsEnabled.value) {
-        if (keyboardShortcutsEnabled.value) {
+    LaunchedEffect(keyboardShortcutsEnabled.value, if (tvMode) controlsVisible else false) {
+        if (keyboardShortcutsEnabled.value && (!tvMode || !controlsVisible)) {
             runCatching { keyboardFocusRequester.requestFocus() }
         }
     }
@@ -272,6 +276,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 focusRequester = keyboardFocusRequester,
                 enabledState = keyboardShortcutsEnabled,
                 onShortcutState = onKeyboardShortcut,
+                tvMode = tvMode,
+                tvControlsVisible = tvControlsVisibleState,
+                onTvInteraction = tvInteractionState,
+                onTvReveal = tvRevealState,
             )
             .playerSurfaceTapGestures(
                 layoutSize = layoutSize,

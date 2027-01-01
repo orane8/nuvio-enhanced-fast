@@ -47,12 +47,37 @@ internal fun Modifier.playerKeyboardShortcuts(
     focusRequester: FocusRequester,
     enabledState: State<Boolean>,
     onShortcutState: State<(PlayerKeyboardShortcut) -> Unit>,
+    tvMode: Boolean = false,
+    tvControlsVisible: State<Boolean>? = null,
+    onTvInteraction: State<() -> Unit>? = null,
+    onTvReveal: State<() -> Unit>? = null,
 ): Modifier =
     focusRequester(focusRequester)
         .focusable()
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown || !enabledState.value) return@onPreviewKeyEvent false
-            val shortcut = event.key.toPlayerKeyboardShortcut() ?: return@onPreviewKeyEvent false
+            if (tvMode) {
+                onTvInteraction?.value?.invoke()
+                if (tvControlsVisible?.value == true) {
+                    // Let focused controls and panels receive D-pad navigation/activation.
+                    if (event.key != Key.MediaPlayPause && event.key != Key.Spacebar)
+                        return@onPreviewKeyEvent false
+                } else {
+                    when (event.key) {
+                        Key.DirectionUp, Key.DirectionDown -> {
+                            onTvReveal?.value?.invoke()
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.DirectionCenter, Key.Enter -> {
+                            onShortcutState.value(PlayerKeyboardShortcut.TogglePlayback)
+                            return@onPreviewKeyEvent true
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+            val shortcut = if (event.key == Key.MediaPlayPause) PlayerKeyboardShortcut.TogglePlayback
+                else event.key.toPlayerKeyboardShortcut() ?: return@onPreviewKeyEvent false
             onShortcutState.value(shortcut)
             true
         }

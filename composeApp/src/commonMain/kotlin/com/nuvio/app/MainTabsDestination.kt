@@ -81,6 +81,19 @@ internal fun MainTabsDestination(
 ) {
     PlatformBackHandler(enabled = true, onBack = onBack)
 
+    if (com.nuvio.app.core.ui.LocalOnyxTv.current) {
+        OnyxTvTabs(
+            selectedTab = selectedTab,
+            showLiveTv = showLiveTvInNavigation,
+            requests = requests,
+            state = state,
+            actions = actions(true),
+            ready = initialHomeReady && rootRouteActive,
+            onTabSelected = onTabSelected,
+        )
+        return
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp
         val nativeActiveTab by NativeTabBridge.activeTab.collectAsState()

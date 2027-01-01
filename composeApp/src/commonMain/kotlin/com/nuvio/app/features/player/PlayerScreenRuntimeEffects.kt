@@ -571,7 +571,9 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         }
     }
 
+    val tvMode = com.nuvio.app.core.ui.LocalOnyxTv.current
     LaunchedEffect(
+        tvMode,
         folded,
         controlsVisible,
         controlsActivityTick,
@@ -597,7 +599,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         ) {
             return@LaunchedEffect
         }
-        delay(if (folded) 5000 else 3500)
+        delay(if (tvMode) 10000 else if (folded) 5000 else 3500)
         controlsVisible = false
     }
 

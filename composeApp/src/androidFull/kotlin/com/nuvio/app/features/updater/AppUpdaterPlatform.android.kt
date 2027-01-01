@@ -1,7 +1,8 @@
 package com.nuvio.app.features.updater
 
 actual object AppUpdaterPlatform {
-    actual val isSupported: Boolean = true
+    actual val isSupported: Boolean
+        get() = !AndroidAppUpdaterPlatform.isOnyxTv()
     actual val isDebugBuild: Boolean
         get() = AndroidAppUpdaterPlatform.isDebugBuild()
 
