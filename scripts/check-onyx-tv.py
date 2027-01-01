@@ -39,3 +39,11 @@ preload = (source / "core/startup/StartupPreloader.kt").read_text()
 assert "withTimeoutOrNull(2_000L)" in preload
 assert "isIos || isTv" in (source / "AppGate.kt").read_text()
 print("TV branding, navigation and startup guardrails passed; runtime testing is separate.")
+
+focus = (source / "core/ui/OnyxTvFocus.kt").read_text()
+assert "OnyxTvIndication : IndicationNodeFactory" in focus and "drawContent()" in focus
+assert "focusedAlpha = .55f" in (source / "core/ui/Theme.kt").read_text()
+auth = (source / "features/auth/AuthScreen.kt").read_text()
+assert "fieldFocusRequester.requestFocus()" in auth and "OnyxTvFocusColor else AuthFieldBorder" in auth
+assert auth.count(".onyxTvFocusRing(16.dp)") == 2
+print("Global TV focus and login field guards passed.")

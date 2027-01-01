@@ -66,6 +66,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.nuvio.app.core.ui.LocalOnyxTv
+import com.nuvio.app.core.ui.onyxTvFocusRing
+import com.nuvio.app.core.ui.OnyxTvFocusColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.semantics.contentType
@@ -917,7 +923,18 @@ private fun AuthTextField(
         lineHeight = (22f * scale).sp,
         fontWeight = FontWeight.Normal,
     )
+    val tv = LocalOnyxTv.current
+    var fieldFocused by remember { mutableStateOf(false) }
+    val fieldFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(tv) {
+        if (tv && !isPassword) {
+            androidx.compose.runtime.withFrameNanos {}
+            runCatching { fieldFocusRequester.requestFocus() }
+        }
+    }
     val fieldModifier = Modifier
+        .then(if (tv) Modifier.focusRequester(fieldFocusRequester)
+            .onFocusChanged { fieldFocused = it.isFocused } else Modifier)
         .fillMaxHeight()
         .then(
             if (autofillContentType != null) {
@@ -947,7 +964,8 @@ private fun AuthTextField(
             .fillMaxWidth()
             .height(metrics.fieldHeight)
             .background(metrics.fieldBackground, shape)
-            .border(1.dp, AuthFieldBorder, shape)
+            .border(if (tv && fieldFocused) 3.dp else 1.dp,
+                if (tv && fieldFocused) OnyxTvFocusColor else AuthFieldBorder, shape)
             .padding(horizontal = metrics.fieldHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -990,6 +1008,7 @@ private fun AuthTextField(
             Box(
                 modifier = Modifier
                     .size(30.dp)
+                    .onyxTvFocusRing(15.dp)
                     .clip(RoundedCornerShape(15.dp))
                     .clickable(onClick = onPasswordVisibilityToggle),
                 contentAlignment = Alignment.Center,
@@ -1019,7 +1038,8 @@ internal fun AuthPrimaryButton(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(height),
+            .height(height)
+            .onyxTvFocusRing(16.dp),
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         contentPadding = PaddingValues(0.dp),
@@ -1146,7 +1166,8 @@ internal fun AuthSecondaryButton(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(height),
+            .height(height)
+            .onyxTvFocusRing(16.dp),
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, AuthSecondaryButtonBorder),

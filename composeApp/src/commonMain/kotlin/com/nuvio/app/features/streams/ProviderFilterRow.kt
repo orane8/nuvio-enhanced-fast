@@ -282,7 +282,7 @@ private fun FilterChip(
             )
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = com.nuvio.app.core.ui.tvFocusIndicationOrNull(),
                 onClick = onClick,
                 onLongClick = onLongClick,
             )

@@ -165,6 +165,7 @@ fun NuvioPosterCard(
                     surface = NuvioCardDepthSurface.Posters,
                     fallbackBorderAlpha = 0.12f,
                 )
+                .onyxTvFocusRing(posterCardStyle.cornerRadiusDp.dp)
                 .posterCardClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,

@@ -101,19 +101,19 @@ jobs:
               print(abi, os.path.getsize(path))
           assert os.path.getsize(sys.argv[1]) < 145_000_000
           PY
-          cp "$apk" delivery/Onyx-TV-1.0.3.apk
+          cp "$apk" delivery/Onyx-TV-1.0.4.apk
           mkdir -p emulator-apk
-          cp "$emu" emulator-apk/Onyx-TV-1.0.3-emulator.apk
-          (cd emulator-apk && sha256sum Onyx-TV-1.0.3-emulator.apk > Onyx-TV-1.0.3-emulator.sha256)
+          cp "$emu" emulator-apk/Onyx-TV-1.0.4-emulator.apk
+          (cd emulator-apk && sha256sum Onyx-TV-1.0.4-emulator.apk > Onyx-TV-1.0.4-emulator.sha256)
           cp /tmp/onyx-tv-badging.txt delivery/onyx-tv-badging.txt
-          (cd delivery && sha256sum Onyx-TV-1.0.3.apk > Onyx-TV-1.0.3.sha256)
+          (cd delivery && sha256sum Onyx-TV-1.0.4.apk > Onyx-TV-1.0.4.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-1.0.3
+          name: Onyx-TV-1.0.4
           path: delivery/
       - uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-1.0.3-emulator
+          name: Onyx-TV-1.0.4-emulator
           path: emulator-apk/
   smoke:
     needs: android-tv
@@ -122,10 +122,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Onyx-TV-1.0.3-emulator
+          name: Onyx-TV-1.0.4-emulator
           path: delivery
       - name: Verify APK checksum
-        run: (cd delivery && sha256sum -c Onyx-TV-1.0.3-emulator.sha256)
+        run: (cd delivery && sha256sum -c Onyx-TV-1.0.4-emulator.sha256)
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -160,15 +160,44 @@ jobs:
           done
           test "$(timeout 15 adb shell getprop sys.boot_completed | tr -d '\r')" = 1
           adb shell input keyevent 82
-          adb install -t delivery/Onyx-TV-1.0.3-emulator.apk
+          adb shell wm size 720x1280
+          adb shell wm density 160
+          adb install -t delivery/Onyx-TV-1.0.4-emulator.apk
           adb logcat -c
           timeout 20 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n com.onyx.tv/com.nuvio.app.MainActivity | tee smoke/launch.txt
           grep -q "Status: ok" smoke/launch.txt
-          adb shell input keyevent 20
-          sleep 5
-          adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' | tee smoke/focus.txt
+          # Query the complete window dump; the "windows" subcommand omits
+          # focus on some Android 34 images. Wait for the real UI, not a splash.
+          for i in $(seq 1 12); do
+            adb shell dumpsys window > smoke/window.txt
+            grep -E 'mCurrentFocus|mFocusedApp' smoke/window.txt > smoke/focus.txt || true
+            if grep -q 'com.onyx.tv' smoke/focus.txt; then break; fi
+            sleep 2
+          done
+          cat smoke/focus.txt
           grep -q 'com.onyx.tv' smoke/focus.txt
           sleep 25
+          adb shell input keyevent 20
+          sleep 2
+          adb exec-out screencap -p > smoke/onyx-tv-focus-1.png
+          adb shell input keyevent 20
+          sleep 2
+          adb exec-out screencap -p > smoke/onyx-tv-focus-2.png
+          adb shell uiautomator dump /sdcard/onyx-focus.xml || true
+          adb pull /sdcard/onyx-focus.xml smoke/focus.xml || true
+          adb logcat -d -s OnyxTvStartup > smoke/startup-log.txt
+          python3 -m pip install --quiet pillow
+          python3 - <<'PYTEST'
+          from PIL import Image
+          from pathlib import Path
+          def count_cyan(p):
+              im=Image.open(p).convert("RGB")
+              return sum(1 for r,g,b in im.getdata() if r < 135 and g > 175 and b > 200 and g > r+55)
+          paths=[Path("smoke/onyx-tv-focus-1.png"),Path("smoke/onyx-tv-focus-2.png")]
+          counts=[count_cyan(p) for p in paths]
+          print("Visible high-contrast focus pixels:",counts)
+          assert max(counts) > 75, "No visible TV focus highlight on login"
+          PYTEST
           adb shell pidof com.onyx.tv
           adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep 'com.onyx.tv'
           adb exec-out screencap -p > smoke/onyx-tv-startup.png
@@ -176,11 +205,11 @@ jobs:
           ! grep -q 'Process: com.onyx.tv' smoke/crash.txt
           adb shell dumpsys activity exit-info com.onyx.tv > smoke/exit-info.txt
           ! grep -q 'reason=6 (ANR)' smoke/exit-info.txt
-          adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' | grep 'com.onyx.tv'
+          adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | grep 'com.onyx.tv'
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-1.0.3-smoke
+          name: Onyx-TV-1.0.4-smoke
           path: smoke/
           if-no-files-found: ignore

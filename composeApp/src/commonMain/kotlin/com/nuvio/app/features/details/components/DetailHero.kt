@@ -215,7 +215,7 @@ fun DetailHero(
                             .clickable(
                                 enabled = heroTrailerReady,
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = com.nuvio.app.core.ui.tvFocusIndicationOrNull(),
                                 onClick = onHeroTrailerMuteToggle,
                             ),
                     )

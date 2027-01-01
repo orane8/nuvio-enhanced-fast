@@ -1,6 +1,8 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
@@ -206,6 +208,11 @@ private val NuvioTypeTokens: NuvioTypeScale
 private val NuvioRippleConfiguration = RippleConfiguration(
     color = Color.Black,
 )
+private val OnyxTvRippleConfiguration = RippleConfiguration(
+    color = OnyxTvFocusColor,
+    rippleAlpha = RippleAlpha(draggedAlpha = .18f, focusedAlpha = .55f,
+        hoveredAlpha = .20f, pressedAlpha = .28f),
+)
 
 @Composable
 fun NuvioTheme(
@@ -252,7 +259,7 @@ private fun NuvioThemeContent(
         ),
         LocalNuvioThemeTokens provides tokens,
         LocalNuvioTypeScale provides NuvioTypeTokens,
-        LocalRippleConfiguration provides NuvioRippleConfiguration,
+        LocalRippleConfiguration provides if (LocalOnyxTv.current) OnyxTvRippleConfiguration else NuvioRippleConfiguration,
         LocalAppTheme provides appTheme,
         LocalThemePalette provides palette,
     ) {
@@ -260,8 +267,11 @@ private fun NuvioThemeContent(
             colorScheme = colorScheme,
             typography = NuvioTypography,
         ) {
-            SharedCardStylesProvider {
-                SkeletonAnimationProvider(content = content)
+            val indication = if (LocalOnyxTv.current) OnyxTvIndication else LocalIndication.current
+            CompositionLocalProvider(LocalIndication provides indication) {
+                SharedCardStylesProvider {
+                    SkeletonAnimationProvider(content = content)
+                }
             }
         }
     }

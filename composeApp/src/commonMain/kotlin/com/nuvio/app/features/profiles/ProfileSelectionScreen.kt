@@ -470,7 +470,7 @@ private fun ProfileAvatarCard(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = com.nuvio.app.core.ui.tvFocusIndicationOrNull(),
                 onClickLabel = stringResource(
                     if (isEditMode) {
                         Res.string.profile_edit_accessibility
@@ -638,7 +638,7 @@ private fun AddProfileCard(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = com.nuvio.app.core.ui.tvFocusIndicationOrNull(),
                 onClick = onClick,
             )
             .padding(8.dp),

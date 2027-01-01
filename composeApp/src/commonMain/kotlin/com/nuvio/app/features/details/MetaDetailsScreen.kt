@@ -3128,7 +3128,7 @@ private fun TabbedSectionGroup(
                         modifier = Modifier
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = com.nuvio.app.core.ui.tvFocusIndicationOrNull(),
                             ) { selectedIndex = index },
                         horizontalAlignment = Alignment.Start,
                     ) {
