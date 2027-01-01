@@ -8,6 +8,18 @@ assert any(f.get(ns+"name") == "android.hardware.touchscreen" and f.get(ns+"requ
 assert any(c.get(ns+"name") == "android.intent.category.LEANBACK_LAUNCHER" for c in manifest.findall("./application/activity/intent-filter/category"))
 assert not any(c.get(ns+"name") == "android.intent.category.HOME" for c in manifest.findall("./application/activity/intent-filter/category"))
 assert (r / "androidApp/src/tv/res/drawable-xhdpi/onyx_tv_banner.png").exists()
+app = manifest.find("application")
+assert app.get(ns+"label") == "@string/onyx_tv_app_name"
+assert app.get(ns+"icon") == "@drawable/onyx_tv_icon"
+icon = r / "androidApp/src/tv/res/drawable-nodpi/onyx_tv_icon.png"
+assert icon.read_bytes() == (r / "iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png").read_bytes()
+assert len(manifest.findall("./application/activity/intent-filter")) == 2
+assert all(a.get("{http://schemas.android.com/tools}node") == "remove" for a in manifest.findall("./application/activity") if "AppIcon" in a.get(ns+"name", ""))
+assert len([a for a in manifest.findall("./application/activity") if "AppIcon" in a.get(ns+"name", "")]) == 7
+icon_platform = (r / "composeApp/src/androidMain/kotlin/com/nuvio/app/features/settings/AppIconPlatform.android.kt").read_text()
+assert 'if (!isTv(appContext)) restoreDefaultIfNeeded(appContext)' in icon_platform
+assert 'if (isTv(appContext)) return name == null' in icon_platform
+assert 'if (isTv(context)) return ComponentName(context.packageName, TV_ACTIVITY)' in icon_platform
 gradle = (r / "androidApp/build.gradle.kts").read_text()
 assert 'if (onyxTvBuild) "com.onyx.tv" else "com.nuvio.media"' in gradle
 assert 'if (onyxTvBuild) "com.onyx.tv" else "com.nuviodebug.com"' in gradle

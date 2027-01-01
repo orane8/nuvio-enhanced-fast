@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.OnyxTv.Splash" parent="@style/Theme.Nuvio.Splash">
+    <item name="windowSplashScreenAnimatedIcon">@drawable/onyx_tv_icon</item>
+  </style>
+</resources>

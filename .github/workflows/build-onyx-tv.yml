@@ -86,11 +86,45 @@ jobs:
           "$aapt" dump badging "$apk" | tee /tmp/onyx-tv-badging.txt
           grep -q "package: name='com.onyx.tv'" /tmp/onyx-tv-badging.txt
           grep -q "leanback-launchable-activity" /tmp/onyx-tv-badging.txt
+          grep -q "application-label:'Onyx TV'" /tmp/onyx-tv-badging.txt
+          grep -q "launchable-activity: name='com.nuvio.app.MainActivity'" /tmp/onyx-tv-badging.txt
+          ! grep -q "launchable-activity: name='com.nuvio.app.launcher.AppIcon" /tmp/onyx-tv-badging.txt
           mkdir -p delivery
-          cp "$apk" delivery/Onyx-TV-1.0-auth-fix.apk
+          cp "$apk" delivery/Onyx-TV-1.0.1.apk
           cp /tmp/onyx-tv-badging.txt delivery/onyx-tv-badging.txt
-          (cd delivery && sha256sum Onyx-TV-1.0-auth-fix.apk > Onyx-TV-1.0-auth-fix.sha256)
+          (cd delivery && sha256sum Onyx-TV-1.0.1.apk > Onyx-TV-1.0.1.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: Onyx-TV-auth-fix
+          name: Onyx-TV-1.0.1
           path: delivery/
+      - name: Boot Android emulator and verify TV startup
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"
+          echo no | avdmanager create avd --force --name onyx_smoke --package "system-images;android-34;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -avd onyx_smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048 > /tmp/onyx-emulator.log 2>&1 &
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install -t delivery/Onyx-TV-1.0.1.apk
+          mkdir -p smoke
+          trap 'adb logcat -d -b crash > smoke/crash.txt 2>/dev/null || true; adb exec-out screencap -p > smoke/onyx-tv-startup.png 2>/dev/null || true' EXIT
+          adb logcat -c
+          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n com.onyx.tv/com.nuvio.app.MainActivity
+          sleep 30
+          adb shell pidof com.onyx.tv
+          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep 'com.onyx.tv'
+          mkdir -p smoke
+          adb exec-out screencap -p > smoke/onyx-tv-startup.png
+          adb logcat -d -b crash > smoke/crash.txt
+          ! grep -q 'Process: com.onyx.tv' smoke/crash.txt
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onyx-TV-1.0.1-smoke
+          path: smoke/
+          if-no-files-found: ignore

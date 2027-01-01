@@ -6,7 +6,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 internal actual object AppIconPlatform {
-    actual val requiresCloseConfirmation: Boolean = true
+    actual val requiresCloseConfirmation: Boolean
+        get() = context?.packageName != TV_PACKAGE
+
+    private const val TV_PACKAGE = "com.onyx.tv"
+    private const val TV_ACTIVITY = "com.nuvio.app.MainActivity"
+    private fun isTv(context: Context): Boolean = context.packageName == TV_PACKAGE
 
     private const val launcherPackage = "com.nuvio.app.launcher"
     private val launcherComponents = AppIconOption.entries.map { option ->
@@ -16,11 +21,11 @@ internal actual object AppIconPlatform {
     private var context: Context? = null
 
     actual fun loadSelectedIconKey(): String? =
-        context?.getSharedPreferences("app_icon_settings", Context.MODE_PRIVATE)
+        context?.takeUnless(::isTv)?.getSharedPreferences("app_icon_settings", Context.MODE_PRIVATE)
             ?.getString("selected_app_icon", null)
 
     actual fun saveSelectedIconKey(key: String) {
-        context?.getSharedPreferences("app_icon_settings", Context.MODE_PRIVATE)
+        context?.takeUnless(::isTv)?.getSharedPreferences("app_icon_settings", Context.MODE_PRIVATE)
             ?.edit()
             ?.putString("selected_app_icon", key)
             ?.apply()
@@ -29,7 +34,7 @@ internal actual object AppIconPlatform {
     fun initialize(context: Context) {
         val appContext = context.applicationContext
         this.context = appContext
-        restoreDefaultIfNeeded(appContext)
+        if (!isTv(appContext)) restoreDefaultIfNeeded(appContext)
     }
 
     actual fun currentIconName(): String? {
@@ -38,6 +43,7 @@ internal actual object AppIconPlatform {
     }
 
     fun currentLauncherIconResource(context: Context): Int {
+        if (isTv(context)) return context.applicationInfo.icon
         val option = AppIconOption.fromPlatformName(currentIconName(context))
         val resourceName = if (option == AppIconOption.ORIGINAL) {
             "ic_launcher"
@@ -51,12 +57,14 @@ internal actual object AppIconPlatform {
     }
 
     fun currentLauncherComponent(context: Context): ComponentName {
+        if (isTv(context)) return ComponentName(context.packageName, TV_ACTIVITY)
         val currentName = currentIconName(context)
         val className = launcherComponents.first { it.first == currentName }.second
         return component(context, className)
     }
 
     private fun currentIconName(context: Context): String? {
+        if (isTv(context)) return null
         val packageManager = context.packageManager
         val explicitlyEnabled = launcherComponents.firstOrNull { (_, className) ->
             packageManager.getComponentEnabledSetting(component(context, className)) ==
@@ -89,6 +97,7 @@ internal actual object AppIconPlatform {
 
     actual suspend fun activateIcon(name: String?): Boolean {
         val appContext = context ?: return false
+        if (isTv(appContext)) return name == null
         val selectedClass = launcherComponents.firstOrNull { it.first == name }?.second ?: return false
         val packageManager = appContext.packageManager
 
