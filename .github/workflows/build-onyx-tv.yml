@@ -18,9 +18,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Validate source guardrails
         run: python3 scripts/check-onyx-tv.py
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
       - name: Install SDK platform and native build tools
         run: |
           set -euo pipefail
+          sdkmanager --list_installed
           sdkmanager "platforms;android-37.1" "cmake;3.22.1"
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
