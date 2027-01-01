@@ -123,7 +123,14 @@ jobs:
           sudo chown "$(id -u):$(id -g)" /dev/kvm
           df -h
           sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"
-          echo no | avdmanager create avd --force --name onyx_smoke --package "system-images;android-34;google_apis;x86_64"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/onyx-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf "no\n" | avdmanager create avd --force --name onyx_smoke --path "$ANDROID_AVD_HOME/onyx_smoke.avd" --package "system-images;android-34;google_apis;x86_64"
+          test -f "$ANDROID_AVD_HOME/onyx_smoke.avd/config.ini"
+          printf "avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n" "$ANDROID_AVD_HOME/onyx_smoke.avd" > "$ANDROID_AVD_HOME/onyx_smoke.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee smoke/avds.txt
+          grep -Fxq onyx_smoke smoke/avds.txt
           "$ANDROID_HOME/emulator/emulator" -accel-check
           "$ANDROID_HOME/emulator/emulator" -avd onyx_smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 3072 -cores 2 -partition-size 4096 -accel on > /tmp/onyx-emulator.log 2>&1 &
           emulator_pid=$!
