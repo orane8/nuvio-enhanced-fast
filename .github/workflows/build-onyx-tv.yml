@@ -20,6 +20,9 @@ jobs:
         run: python3 scripts/check-onyx-tv.py
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
       - name: Install SDK platform and native build tools
         run: |
           set -euo pipefail
